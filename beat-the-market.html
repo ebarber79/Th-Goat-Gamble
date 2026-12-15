@@ -3211,7 +3211,6 @@ function initControls() {
   if (!S.orderType) S.orderType = "market";
   document.getElementById("inp-type").value = S.orderType;
   syncTicketTypeUi();
-  syncLotsFromRisk();
   syncDockTicket();
 
   renderToolbar();
@@ -4015,10 +4014,19 @@ function armLongPress(x, y) {
     showTradeMenuAt(x, y);
   }, 500);
 }
+function syncOrderCounters() {
+  var next = Math.max(Number(S.nextId) || 1, Number(S.nextOrderId) || 1);
+  (S.positions || []).forEach(function (p) {
+    var n = Number(p.id);
+    if (isFinite(n) && n + 1 > next) next = n + 1;
+  });
+  S.nextId = next;
+  S.nextOrderId = next;
+}
 function nextOrderId() {
-  var n = S.nextOrderId || S.nextId || 1;
+  var n = Math.max(Number(S.nextOrderId) || 1, Number(S.nextId) || 1);
   S.nextOrderId = n + 1;
-  if (n >= (S.nextId || 1)) S.nextId = n + 1;
+  S.nextId = n + 1;
   return String(n);
 }
 function placeChartTrade(opts) {
@@ -4169,21 +4177,20 @@ function openTrade(side) {
   }
   sl = slDist === null ? null : roundPrice(spec, entry - dir * slDist * spec.pip);
   tp = tpDist === null ? null : roundPrice(spec, entry + dir * tpDist * spec.pip);
-  if (slDist && S.riskPct) lotVal = riskLots(spec, entry, sl, S.balance, S.riskPct, q.mid);
-  else lotVal = clampLots(S.lots);
+  lotVal = clampLots(S.lots);
   used = usedMarginOf(S.positions, S.leverage, S.quotes);
   floating = floatingOf(S.positions, S.quotes);
   free = S.balance + floating - used;
   required = lotVal !== null ? notionalUsd(spec, lotVal, type === "market" ? (q.ask + q.bid) / 2 : entry) / S.leverage : 0;
   if (lotVal === null || free < required) { setNotice("Not enough free margin for that lot size, or the lot size is outside 0.01–10."); return; }
   if (type !== "market") {
-    openedAt = S.engine.pairs[S.pair].forming.t; oid = String(S.nextId++);
+    openedAt = S.engine.pairs[S.pair].forming.t; oid = nextOrderId();
     S.positions.push({ id: oid, pair: S.pair, side: side, lots: lotVal, entry: entry, sl: sl, tp: tp, leverage: S.leverage, openedAt: openedAt, status: "pending", type: type, tf: S.tf, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null });
     journalEvent({ time: openedAt, event: "pending", pair: S.pair, tf: S.tf, side: side, entry: entry, sl: sl, tp: tp, lots: lotVal, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null, result: "pending", reason: type, id: oid });
     setNotice(null); renderUI(); persist(); updateNavButtons();
     return;
   }
-  openedAt = S.engine.pairs[S.pair].forming.t; oid = String(S.nextId++);
+  openedAt = S.engine.pairs[S.pair].forming.t; oid = nextOrderId();
   S.positions.push({ id: oid, pair: S.pair, side: side, lots: lotVal, entry: entry, sl: sl, tp: tp, leverage: S.leverage, openedAt: openedAt, status: "open", type: "market", tf: S.tf, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null });
   journalEvent({ time: openedAt, event: "fill", pair: S.pair, tf: S.tf, side: side, entry: entry, sl: sl, tp: tp, lots: lotVal, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null, result: "open", reason: "market", id: oid });
   setNotice(null); renderUI(); persist();
@@ -5101,6 +5108,9 @@ function startSession(engine, saved) {
   applyToolbarPos();
   drawChart();
   renderUI();
+  if (!(saved && saved.lots)) syncLotsFromRisk();
+  syncDockTicket();
+  syncOrderCounters();
   updateNavButtons();
   clampToolbar();
   S.raf = requestAnimationFrame(tickLoop);
