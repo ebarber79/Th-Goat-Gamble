@@ -2,6 +2,7 @@
 
 Source for **[thegoatgamble.com](https://thegoatgamble.com)** — a small collection of free
 browser games, playable with no sign-up and no downloads. Static site, deployed via GitHub Pages.
+After one visit the games open offline.
 
 ## Games
 
@@ -9,18 +10,25 @@ browser games, playable with no sign-up and no downloads. Static site, deployed 
 |------|------|-------|
 | ♟️ Chess | `chess.html` | Full standard rules vs. a 3-level computer or 2-player hotseat. Clock, sound, captured-pieces tray; move generation is perft-verified. |
 | 🔴 Connect Four | `connect_four.html` | Drop discs vs. an alpha-beta AI with three difficulties and a match scoreboard. |
-| 🃏 Blackjack | `blackjack.html` | 6-deck shoe, 3:2 payouts, split & double, with a built-in basic-strategy coach. |
+| 🃏 Blackjack | `blackjack.html` | 6-deck shoe, 3:2 payouts, split & double, with a built-in basic-strategy coach. Play money only. |
+| 🏎️ Drift Runner | `drift-runner.html` | Neon endless racer. Brought over from [ebarber79/drift-runner](https://github.com/ebarber79/drift-runner) and hosted here. Its own manifest and service worker are not used; this site has one of each. |
+| 📈 Beat the Market | `beat-the-market.html` | Forex Practice Desk from [ebarber79/forex-practice-desk](https://github.com/ebarber79/forex-practice-desk). Simulated prices and $10,000 of fake money. Not a broker and not financial advice. |
 | ⚡ Neon Dash | [external](https://neondash.gridlas.com/) | Neon endless runner — jump & dash, bank your gems. |
 
-Each game is a **single self-contained HTML file** — no build step, no external/CDN
-dependencies, so they run offline and can be added to a phone's home screen.
+Chess, Connect Four and Blackjack are single self-contained HTML files. Drift Runner and Beat the Market are too, apart from the shared `pwa.js` that registers the site service worker. No build step and no CDN.
+
+## Offline and install
+
+`manifest.webmanifest` is the only web app manifest. `sw.js` is the only service worker, scoped to `/`, with a versioned cache (`goat-gamble-v2`). Bump that name when shipped files change so the next visit drops the old cache. The hub has an Install button; phones can also use Add to Home Screen.
 
 ## Structure
 
 ```
-index.html            Landing page / hub (SEO, Open Graph, JSON-LD, PWA manifest link)
-*.html                The four house games (one file each)
-icons/                Card icons (.png) + Neon Dash icon (.svg)
+index.html            Landing page / hub (SEO, Open Graph, JSON-LD, install button)
+*.html                House games, one file each, plus privacy.html
+pwa.js                Registers sw.js and wires the install button
+sw.js                 Precaches the hub and every on-site game
+icons/                Card icons, plus 192 and 512 app icons (any and maskable)
 og.png                1200×630 social-share preview image
 qr.png                QR code to thegoatgamble.com
 manifest.webmanifest  PWA manifest (installable hub)
@@ -31,7 +39,7 @@ CNAME                 Custom domain for GitHub Pages
 
 ## Local preview
 
-No tooling required — open `index.html` in a browser, or serve the folder:
+No tooling required. Serve the folder (a service worker needs http, not a file URL):
 
 ```bash
 python3 -m http.server 8000
@@ -45,4 +53,4 @@ Hosted on **GitHub Pages** from the `main` branch (root), with the custom domain
 
 ## License
 
-© The GOAT Gamble. All game code and assets are original.
+© The GOAT Gamble. Drift Runner and the Forex Practice Desk (Beat the Market) are included from their public source repositories linked above.

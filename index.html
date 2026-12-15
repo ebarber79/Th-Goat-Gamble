@@ -6,25 +6,28 @@
 <meta name="theme-color" content="#161c28">
 
 <title>The GOAT Gamble — Free Browser Games (Chess, Blackjack, Connect Four & more)</title>
-<meta name="description" content="Play free browser games at The GOAT Gamble — Chess, Connect Four, Blackjack and Neon Dash. No sign-up, no downloads, works on any phone or desktop.">
+<meta name="description" content="Play free browser games at The GOAT Gamble — Chess, Connect Four, Blackjack, Drift Runner and Beat the Market. No sign-up, no downloads, works offline on any phone or desktop.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GOAT Gamble">
 <link rel="canonical" href="https://thegoatgamble.com/">
 
 <!-- Open Graph / Twitter -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="The GOAT Gamble">
 <meta property="og:title" content="The GOAT Gamble — Free Browser Games">
-<meta property="og:description" content="Free games playable right in your browser — Chess, Connect Four, Blackjack and Neon Dash. No sign-up, no downloads.">
+<meta property="og:description" content="Free games playable right in your browser — Chess, Connect Four, Blackjack, Drift Runner and Beat the Market. No sign-up, no downloads, works offline.">
 <meta property="og:url" content="https://thegoatgamble.com/">
 <meta property="og:image" content="https://thegoatgamble.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The GOAT Gamble — Free Browser Games">
-<meta name="twitter:description" content="Free games, no sign-up, playable right in your browser.">
+<meta name="twitter:description" content="Free games, no sign-up, playable right in your browser — including Drift Runner and paper-trading Beat the Market.">
 <meta name="twitter:image" content="https://thegoatgamble.com/og.png">
 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%90%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="icons/chess.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 
 <!-- Structured data -->
@@ -34,12 +37,14 @@
   "@type": "CollectionPage",
   "name": "The GOAT Gamble",
   "url": "https://thegoatgamble.com/",
-  "description": "Free browser games — Chess, Connect Four, Blackjack and Neon Dash.",
+  "description": "Free browser games — Chess, Connect Four, Blackjack, Neon Dash, Drift Runner and Beat the Market.",
   "hasPart": [
     {"@type": "VideoGame", "name": "Chess", "url": "https://thegoatgamble.com/chess.html", "genre": "Strategy", "playMode": "SinglePlayer", "applicationCategory": "Game"},
     {"@type": "VideoGame", "name": "Connect Four", "url": "https://thegoatgamble.com/connect_four.html", "genre": "Strategy", "playMode": "SinglePlayer", "applicationCategory": "Game"},
     {"@type": "VideoGame", "name": "Blackjack", "url": "https://thegoatgamble.com/blackjack.html", "genre": "Card", "playMode": "SinglePlayer", "applicationCategory": "Game"},
-    {"@type": "VideoGame", "name": "Neon Dash", "url": "https://neondash.gridlas.com/", "genre": "Arcade", "playMode": "SinglePlayer", "applicationCategory": "Game"}
+    {"@type": "VideoGame", "name": "Neon Dash", "url": "https://neondash.gridlas.com/", "genre": "Arcade", "playMode": "SinglePlayer", "applicationCategory": "Game"},
+    {"@type": "VideoGame", "name": "Drift Runner", "url": "https://thegoatgamble.com/drift-runner.html", "genre": "Arcade", "playMode": "SinglePlayer", "applicationCategory": "Game"},
+    {"@type": "VideoGame", "name": "Beat the Market", "url": "https://thegoatgamble.com/beat-the-market.html", "genre": "Simulation", "playMode": "SinglePlayer", "applicationCategory": "Game", "description": "Simulated forex practice with fake money. Not a broker and not financial advice."}
   ]
 }
 </script>
@@ -82,13 +87,17 @@
   .hn{font-size:20px;font-weight:800}
   .hd{font-size:12.5px;color:#c3cde0;line-height:1.4}
   .hb{align-self:flex-start;margin-top:6px;background:#43e6ff;color:#0f131c;font-weight:800;font-size:13px;border-radius:10px;padding:8px 14px}
+  .install-btn{margin-top:4px;background:#e9c46a;color:#0f131c;font-weight:800;font-size:13px;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;font-family:inherit}
+  .install-btn:hover{filter:brightness(1.05)}
+  .install-btn:focus-visible{outline:2px solid #5aa9e6;outline-offset:2px}
+  #install-help{margin:0;font-size:12px;color:#9fb0c8;text-align:center}
   footer a{color:#9fb0c8}
   footer{margin-top:24px;color:#6b7a93;font-size:11px;text-align:center;line-height:1.6}
 </style>
 </head>
 <body>
   <h1>🐐 <span class="a">The GOAT</span> <span class="b">Gamble</span></h1>
-  <div class="sub">Free games, playable right in your browser. No sign-up, no downloads. Tap one to start.</div>
+  <div class="sub">Free games, playable right in your browser. No sign-up, no downloads. After one visit they open offline. Tap one to start.</div>
 
   <a class="hero" href="https://neondash.gridlas.com/">
     <img src="icons/neon_dash.png" alt="Neon Dash" width="84" height="84">
@@ -116,16 +125,30 @@
       <span class="name">🃏 Blackjack</span>
       <span class="desc">6-deck shoe, 3:2 payouts, split &amp; double, built-in strategy coach.</span>
     </a>
+    <a class="card" href="drift-runner.html">
+      <img src="icons/drift_runner.png" alt="Drift Runner" width="72" height="72">
+      <span class="name">🏎️ Drift Runner</span>
+      <span class="desc">Neon endless racer. Drift, shoot and dodge through twelve cities.</span>
+    </a>
+    <a class="card" href="beat-the-market.html">
+      <span class="tag">PAPER</span>
+      <img src="icons/beat_the_market.png" alt="Beat the Market" width="72" height="72">
+      <span class="name">📈 Beat the Market</span>
+      <span class="desc">Simulated forex desk with $10k of fake money. Not a broker. Not advice.</span>
+    </a>
   </main>
 
   <div class="qrbox">
     <h2>📱 Open on your phone</h2>
-    <p>Scan to play any of these on your phone — then Add to Home Screen.</p>
+    <p>Scan to play on your phone, then Add to Home Screen. One visit caches every game for offline play.</p>
     <img src="qr.png" alt="QR code linking to thegoatgamble.com" width="180" height="180">
     <span class="url" id="url">thegoatgamble.com</span>
+    <button type="button" class="install-btn" id="install-app">Install app</button>
+    <p id="install-help" hidden>Use the browser menu and choose Install app or Add to Home Screen.</p>
   </div>
 
   <footer>The GOAT Gamble · free browser games · <a href="privacy.html">Privacy</a></footer>
+  <script src="pwa.js"></script>
   <script>document.getElementById('url').textContent=location.host||'thegoatgamble.com';</script>
 </body>
 </html>
