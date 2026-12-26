@@ -20,7 +20,7 @@ Chess, Connect Four and Blackjack are single self-contained HTML files. Green Li
 
 ## Offline and install
 
-`manifest.webmanifest` is the only web app manifest. `sw.js` is the only service worker, scoped to `/`, with a versioned cache (`goat-gamble-v3`). Bump that name when shipped files change so the next visit drops the old cache. The hub has an Install button; phones can also use Add to Home Screen.
+`manifest.webmanifest` is the only web app manifest. `sw.js` is the only service worker, scoped to `/`, with a versioned cache (`goat-gamble-v4`). Bump that name when shipped files change so the next visit drops the old cache. The hub has an Install button; phones can also use Add to Home Screen.
 
 ## Structure
 
