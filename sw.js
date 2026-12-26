@@ -1,6 +1,6 @@
 /* The GOAT Gamble — one service worker for the whole site.
    Bump CACHE when shipped files change so the next visit replaces the old cache. */
-var CACHE = "goat-gamble-v2";
+var CACHE = "goat-gamble-v3";
 
 var PRECACHE = [
   "/",
@@ -8,6 +8,7 @@ var PRECACHE = [
   "/chess.html",
   "/connect_four.html",
   "/blackjack.html",
+  "/green-light-grand-prix.html",
   "/drift-runner.html",
   "/beat-the-market.html",
   "/privacy.html",
@@ -19,12 +20,29 @@ var PRECACHE = [
   "/icons/connect_four.png",
   "/icons/blackjack.png",
   "/icons/neon_dash.png",
+  "/icons/green_light_gp.png",
   "/icons/drift_runner.png",
   "/icons/beat_the_market.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-192.png",
-  "/icons/icon-maskable-512.png"
+  "/icons/icon-maskable-512.png",
+  /* Green Light Grand Prix: art and short loops up front; the music and commentary voices are cached
+     the first time they play (see the fetch handler), so a first visit doesn't download 3 MB of audio. */
+  "/gp/title.jpg",
+  "/gp/skyline.jpg",
+  "/gp/crowd.jpg",
+  "/gp/car_7.png",
+  "/gp/car_31.png",
+  "/gp/car_56.png",
+  "/gp/car.png",
+  "/gp/ped.png",
+  "/gp/cell.png",
+  "/gp/engine.wav",
+  "/gp/crowd.wav",
+  "/gp/screech.mp3",
+  "/gp/crash.mp3",
+  "/gp/passby.mp3"
 ];
 
 self.addEventListener("install", function (event) {
@@ -76,7 +94,7 @@ self.addEventListener("fetch", function (event) {
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).then(function (response) {
-        if (response && response.ok) {
+        if (response && response.status === 200) {
           var copy = response.clone();
           caches.open(CACHE).then(function (cache) { cache.put(request, copy); });
         }
@@ -93,7 +111,8 @@ self.addEventListener("fetch", function (event) {
   event.respondWith(
     cached(request).then(function (hit) {
       var network = fetch(request).then(function (response) {
-        if (response && response.ok && response.type === "basic") {
+        /* status 200 only: partial (206) media responses can't be cached */
+        if (response && response.status === 200 && response.type === "basic") {
           var copy = response.clone();
           caches.open(CACHE).then(function (cache) { cache.put(request, copy); });
         }
