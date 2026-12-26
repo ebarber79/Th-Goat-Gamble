@@ -203,10 +203,18 @@ function Controls(o) {
   return Object.assign({ throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, o || {});
 }
 
+// Turbo levels: hold boost to climb TURBO -> SUPER -> HYPER (same tuning as karts.py). Index 0 = not boosting.
+const TURBO_HOLD = [0.9, 2.0];
+const TURBO_ACCEL = [9.0, 15.0, 20.0, 26.0];
+const TURBO_DRAG = [1.0, 0.86, 0.74, 0.62];
+const TURBO_BURN = [0.0, 26.0, 32.0, 40.0];
+const TURBO_NAME = ['', 'TURBO', 'SUPER TURBO', 'HYPER TURBO'];
+const TURBO_COL = [[0, 0, 0], [255, 150, 40], [70, 190, 255], [210, 110, 255]];
+
 class Kart {
   constructor(name, sprite, x, y, heading) {
     Object.assign(this, { name, sprite, x, y, heading, vx: 0, vy: 0, yaw_rate: 0, boost: 30, progress: 0, s: 0,
-      lateral: 0, idx: null, finished_at: null, on_grass: false, drifting: false, boosting: false, skill: 1.0 });
+      lateral: 0, idx: null, finished_at: null, on_grass: false, drifting: false, boosting: false, turbo: 0, boost_hold: 0, skill: 1.0 });
     this.ctl = Controls();
   }
   get speed() { return hypot(this.vx, this.vy); }
@@ -227,14 +235,18 @@ class Kart {
     let vl = this.vx * f0 + this.vy * f1;
     let vlat = this.vx * n0 + this.vy * n1;
     this.boosting = !!(c.boost && this.boost > 0 && c.throttle > 0.1);
-    let accel = c.throttle * (this.boosting ? 17.0 : 9.0) * this.skill;
-    if (this.boosting) this.boost = Math.max(0, this.boost - 40 * dt);
+    if (this.boosting) {
+      this.boost_hold += dt;
+      this.turbo = 1 + (this.boost_hold >= TURBO_HOLD[0]) + (this.boost_hold >= TURBO_HOLD[1]);
+      this.boost = Math.max(0, this.boost - TURBO_BURN[this.turbo] * dt);
+    } else { this.boost_hold = Math.max(0, this.boost_hold - 4.0 * dt); this.turbo = 0; }   // brief lift keeps the level
+    let accel = c.throttle * TURBO_ACCEL[this.turbo] * this.skill;
     if (c.brake > 0) {
       if (vl > 0.5) accel -= c.brake * 18.0;
       else if (c.throttle < 0.1) accel -= c.brake * 5.0;
     }
     const c1 = 0.1 + (this.on_grass ? 1.4 : 0);
-    accel -= c1 * vl + 0.014 * vl * Math.abs(vl);
+    accel -= c1 * vl + 0.014 * TURBO_DRAG[this.turbo] * vl * Math.abs(vl);
     if (Math.abs(vl) < 0.2 && c.throttle < 0.05 && c.brake === 0) vl *= 0.9;
     let nvl = vl + accel * dt;
     if (vl > 0 && nvl < 0 && c.brake > 0 && c.throttle < 0.1 && vl > 0.5) nvl = 0;
@@ -438,6 +450,8 @@ const LINES = [
   ['stopped_1', 'JADE', "Careful, there's a stalled car in the right lane up ahead. Pass it on the left!"],
   ['boost_1', 'REX', '[excited] Lucky Seven hits the boost! Look at those flames!'],
   ['boost_2', 'JADE', 'Nitro engaged! Brought to you by Nitro Nuts. Go nuts, go fast!'],
+  ['hyper_1', 'REX', '[shouting] Hyper turbo! Lucky Seven has gone to warp speed!'],
+  ['hyper_2', 'JADE', '[excited] Level three turbo! Purple flames! I have never seen a car move like that!'],
   ['drift_1', 'REX', '[excited] Sideways! Lucky Seven throws it into the corner, and those Gridline Tyres are SCREAMING!'],
   ['spon_1', 'REX', 'This lap is brought to you by Turbo Cola. Turbo Cola: fizz at full throttle!'],
   ['spon_2', 'JADE', "Tonight's fastest lap is sponsored by Apex Oil. Apex Oil keeps you at the top!"],
@@ -514,9 +528,10 @@ class AudioSys {
   engine(speed, throttle, boosting, running) {
     if (!this.ok) return;
     if (!running) { this.set(this.engG, 0); return; }
-    const rpm = Math.min(1, speed / 30) * 0.85 + throttle * 0.12 + (boosting ? 0.06 : 0);
+    const lv = +boosting || 0;            // turbo level 0..3
+    const rpm = Math.min(1, speed / (30 + 6 * lv)) * 0.85 + throttle * 0.12 + 0.05 * lv;
     if (this.engSrc) this.engSrc.playbackRate.setTargetAtTime(0.55 + rpm * 1.45, this.ctx.currentTime, 0.06);
-    this.set(this.engG, 0.6 * (0.35 + 0.35 * throttle + (boosting ? 0.2 : 0)));
+    this.set(this.engG, 0.6 * (0.35 + 0.35 * throttle + 0.1 * lv));
   }
   rivals(distances) {
     if (!this.ok) return;
@@ -563,6 +578,7 @@ class AudioSys {
     if (!this.ok) return;
     const c = this.ctx, t0 = c.currentTime + 0.01;
     const seqs = { beep: [[660, 0.15]], go: [[990, 0.4]], pickup: [[880, 0.06], [1320, 0.1]],
+      turbo2: [[740, 0.07], [988, 0.07], [1245, 0.14]], turbo3: [[880, 0.06], [1175, 0.06], [1480, 0.06], [1975, 0.22]],
       lap: [[660, 0.1], [880, 0.1], [1100, 0.2]], penalty: [[180, 0.35]], park: [[523, 0.12], [659, 0.12], [784, 0.12], [1047, 0.3]] };
     if (name === 'crash') {
       const n = Math.floor(c.sampleRate * 0.18), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
@@ -572,7 +588,7 @@ class AudioSys {
     let t = t0;
     for (const [f, d] of seqs[name] || []) {
       const o = c.createOscillator(), g = c.createGain();
-      o.type = name === 'penalty' ? 'square' : 'sine'; o.frequency.value = f;
+      o.type = (name === 'penalty' || name.startsWith('turbo')) ? 'square' : 'sine'; o.frequency.value = f;
       const v = name === 'penalty' ? 0.13 : 0.3;
       g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + d - 1 / 30); g.gain.linearRampToValueAtTime(0, t + d);
       o.connect(g); g.connect(this.fxG); o.start(t); o.stop(t + d + 0.02); t += d;
@@ -583,8 +599,8 @@ class AudioSys {
 // ---------------------------------------------------------------- commentary.py
 const PRIORITY = { win: 9, lose: 9, start: 9, ped: 8, redlight: 8, lead: 7, final: 7, yield: 7, speed: 6, crash: 6,
   overtake: 5, passed_volt: 5, passed_fern: 5, parked: 6, park: 4, lap2: 4, intro: 3, grid: 3, stopped: 3, close: 2,
-  boost: 2, drift: 2, spon: 0, color: 0 };
-const COOLDOWN = { boost: 25, drift: 20, close: 40, crash: 8, speed: 12, overtake: 3, stopped: 90, passed_volt: 6,
+  boost: 2, hyper: 4, drift: 2, spon: 0, color: 0 };
+const COOLDOWN = { hyper: 30, boost: 25, drift: 20, close: 40, crash: 8, speed: 12, overtake: 3, stopped: 90, passed_volt: 6,
   passed_fern: 6, lead: 10 };
 const groupOf = (key) => key.slice(0, key.lastIndexOf('_'));
 
@@ -663,7 +679,7 @@ class Game {
     this.trees = plantTrees(this.track, this.atmo);
     this.static = this.trees.map(t => [t[0], t[1], t[2]]).concat(this.atmo.walls);
     this.comm = new Commentary(this.audio);
-    this.prev_boost = false; this.prev_drift = false; this.excite = 0.3;
+    this.prev_boost = false; this.prev_drift = false; this.prev_turbo = 0; this.excite = 0.3;
     this.flag = null; this.confetti = []; this.fireworks = [];
     this.best = loadBest();
     this.state = 'title';
@@ -850,20 +866,25 @@ class Game {
     }
     if (this.state === 'race') {
       if (p.boosting && !this.prev_boost && p.speed > 10) this.comm.say('boost', this.t);
+      if (p.turbo > this.prev_turbo && this.prev_turbo >= 1) {          // climbed a turbo level
+        this.audio.beep('turbo' + p.turbo);
+        this.flash(TURBO_NAME[p.turbo] + '!', TURBO_COL[p.turbo], 1.0);
+        if (p.turbo === 3) { this.comm.say('hyper', this.t, true); this.shake = Math.max(this.shake, 0.15); }
+      }
       if (p.drifting && !this.prev_drift && p.speed > 12) this.comm.say('drift', this.t);
       const gaps = this.karts.slice(1).filter(k => k.finished_at === null).map(k => Math.abs(k.progress - p.progress));
       if (gaps.length && Math.min(...gaps) < 5 && this.race_t > 15) this.comm.say('close', this.t);
       const d = aheadOf(this.track, p.s, this.track.stopped_car_s);
       if (60 < d && d < 75 && p.progress < this.track.length) this.comm.say('stopped', this.t);
     }
-    this.prev_boost = p.boosting; this.prev_drift = p.drifting;
+    this.prev_boost = p.boosting; this.prev_drift = p.drifting; this.prev_turbo = p.turbo;
     this.comm.update(this.t, this.state === 'race');
     this.last_pos = pos;
     this.excite = Math.max(0.25, this.excite - dt * 0.15);
     let near = 99;
     for (const st of this.atmo.stands) near = Math.min(near, hypot(p.x - st.cx, p.y - st.cy));
     this.audio.crowd(0.12 + 0.5 * this.excite + Math.max(0, 0.4 * (1 - near / 40)));
-    this.audio.engine(p.speed, p.ctl.throttle, p.boosting, true);
+    this.audio.engine(p.speed, p.ctl.throttle, p.turbo, true);
     this.audio.rivals(this.karts.slice(1).map(k => hypot(k.x - p.x, k.y - p.y)));
     if ((p.drifting || (p.ctl.brake > 0.5 && p.speed > 12)) && p.speed > 6) this.audio.play('screech');
     for (const fw of this.fireworks) fw.t += dt;
@@ -1044,7 +1065,7 @@ class Game {
     }
     if (k.boosting && rand() < 0.8) {
       const bx = k.x - Math.cos(k.heading) * 1.2, by = k.y - Math.sin(k.heading) * 1.2;
-      this.particles.push([bx, by, -k.vx * 0.2 + uniform(-1, 1), -k.vy * 0.2 + uniform(-1, 1), this.t + 0.35, [90, 220, 255], 0.35]);
+      this.particles.push([bx, by, -k.vx * 0.2 + uniform(-1, 1), -k.vy * 0.2 + uniform(-1, 1), this.t + 0.35 + 0.1 * k.turbo, TURBO_COL[k.turbo], 0.35 + 0.1 * k.turbo]);
     }
     if (k.on_grass && k.speed > 3 && rand() < 0.3) this.particles.push([k.x, k.y, uniform(-2, 2), uniform(-2, 2), this.t + 0.5, [110, 85, 50], 0.5]);
   }
@@ -1743,9 +1764,12 @@ function drawCarBody(img, x, y, hd, len, wid, z, k) {
     glowAt(glowTex([255, 245, 215]), x + fx * len * 0.5 + rx * b, y + fy * len * 0.5 + ry * b, 0.45, 0.42, 0.85);
   }
   if (k.boosting) {
-    const bx = x - fx * len * 0.48, by = y - fy * len * 0.48;
-    for (const [col, w2, lf] of [[[255, 120, 0], 0.55, 1.0], [[255, 230, 90], 0.35, 0.7], [[120, 220, 255], 0.18, 0.45]]) {
-      const ln = (1.4 + Math.random()) * lf;
+    const lvl = k.turbo, bx = x - fx * len * 0.48, by = y - fy * len * 0.48;
+    const outer = [[255, 120, 0], [255, 120, 0], [40, 140, 255], [170, 60, 255]][lvl];
+    const core = [[255, 230, 90], [255, 230, 90], [150, 230, 255], [255, 170, 255]][lvl];
+    const grow = [1, 1, 1.45, 2.0][lvl];
+    for (const [col, w2, lf] of [[outer, 0.55 + 0.1 * lvl, 1.0], [core, 0.35 + 0.05 * lvl, 0.7], [[235, 250, 255], 0.18, 0.45]]) {
+      const ln = (1.4 + Math.random()) * lf * grow;
       ctx.fillStyle = rgb(col); ctx.beginPath();
       if (poly3([[bx + rx * w2, by + ry * w2, 0.42], [bx - rx * w2, by - ry * w2, 0.42], [bx - fx * ln, by - fy * ln, 0.42]])) ctx.fill();
     }
@@ -1910,8 +1934,11 @@ function drawHUD(g) {
   text(spd.toFixed(0).padStart(3, ' '), 8 + 0, H - 84, F_BIG, z0 <= p.s && p.s <= z1 && spd > 33 ? [255, 80, 80] : '#fff');
   text('km/h', 128, H - 50, F_TINY, [180, 180, 180]);
   ctx.fillStyle = 'rgb(50,50,60)'; rrect(10, H - 20, 170, 10, 5); ctx.fill();
-  if (p.boost > 0) { ctx.fillStyle = 'rgb(80,220,255)'; rrect(10, H - 20, Math.max(10, 1.7 * p.boost), 10, 5); ctx.fill(); }
-  text('BOOST', 128, H - 36, F_TINY, [150, 200, 230]);
+  if (p.boost > 0) { ctx.fillStyle = p.turbo ? rgb(TURBO_COL[p.turbo]) : 'rgb(80,220,255)'; rrect(10, H - 20, Math.max(10, 1.7 * p.boost), 10, 5); ctx.fill(); }
+  // turbo level pips: hold boost to climb TURBO -> SUPER -> HYPER
+  for (let i = 0; i < 3; i++) { ctx.fillStyle = p.turbo > i ? rgb(TURBO_COL[i + 1]) : 'rgb(60,60,72)'; rrect(128 + i * 18, H - 33, 14, 8, 3); ctx.fill(); }
+  if (p.turbo) text(TURBO_NAME[p.turbo], 8, H - 36, F_TINY, TURBO_COL[p.turbo]);
+  else text('BOOST', 76, H - 36, F_TINY, [150, 200, 230]);
   // minimap
   const mm = TEX.mini, mw = mm.c.width, mh = mm.c.height, rx = W - 6 - mw, ry = H - 6 - mh;
   panel(rx - 4, ry - 4, mw + 8, mh + 8, 150);
@@ -1928,9 +1955,9 @@ function drawHUD(g) {
 }
 
 const TITLE_ROWS_KEYS = [['W / Up', 'throttle'], ['S / Down', 'brake / reverse'], ['A D / arrows', 'steer'], ['Space', 'handbrake drift'],
-  ['Shift', 'boost (blue cells)'], ['hold Enter', 'autopilot'], ['M / C', 'music / commentary']];
+  ['Shift', 'boost - hold for turbo 1-2-3'], ['hold Enter', 'autopilot'], ['M / C', 'music / commentary']];
 const TITLE_ROWS_TOUCH = [['GAS', 'throttle'], ['BRK', 'brake / reverse'], ['\u25C0 \u25B6 pads', 'steer'], ['DRIFT', 'handbrake drift'],
-  ['BOOST', 'boost (blue cells)'], ['AUTO', 'autopilot on / off'], ['\u266A / VO', 'music / commentary']];
+  ['BOOST', 'hold for turbo 1-2-3'], ['AUTO', 'autopilot on / off'], ['\u266A / VO', 'music / commentary']];
 const TITLE_RULES = [['Red light', '+5s'], ['Speeding in 30 zone', '+1s/s'], ['Not yielding at zebra', '+3s'], ['Hitting someone', '+10s'],
   ['Stopped car', 'pass on the left'], ['Park after lap 3', '-5s']];
 function drawTitle(g) {
@@ -2047,7 +2074,7 @@ function render(g, dtf) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   if (p.boosting || p.speed > 24) {
     ctx.strokeStyle = 'rgb(200,230,255)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let i = 0; i < (p.boosting ? 10 : 4); i++) {
+    for (let i = 0; i < [4, 10, 16, 24][p.turbo]; i++) {
       const x = Math.random() < 0.5 ? Math.random() * 30 : W - 30 + Math.random() * 30, y = 60 + Math.random() * (H - 160);
       ctx.moveTo(x, y); ctx.lineTo(x, y + 25 + Math.random() * 35);
     }
@@ -2178,6 +2205,12 @@ function setupShot(g) {
   let guard = 0;
   if (SHOT === 'race' || BENCH) while (g.race_t < SHOT_T && guard++ < 1e6) g.update(1 / 120);
   else if (SHOT === 'stand') while ((g.race_t < SHOT_T || nearStand() > 15) && guard++ < 1e6) g.update(1 / 120);
+  else if (SHOT === 'turbo') {           // ?shot=turbo&t=1.2: hold boost on the autopilot from 3 s in, for t seconds
+    while (g.race_t < 3 && guard++ < 1e6) g.update(1 / 120);
+    g.player.boost = 100; const t1 = g.race_t + SHOT_T;
+    while (g.race_t < t1 && guard++ < 1e6) { input.keys.add('ShiftLeft'); g.update(1 / 120); }
+    input.keys.delete('ShiftLeft');
+  }
   else if (SHOT === 'park' || SHOT === 'results') {
     while (g.state === 'race' && guard++ < 1e6) g.update(1 / 120);
     if (SHOT === 'park') { const t1 = g.t + 1.6; while (g.t < t1) g.update(1 / 120); }
