@@ -1,6 +1,6 @@
 /* The GOAT Gamble — one service worker for the whole site.
    Bump CACHE when shipped files change so the next visit replaces the old cache. */
-var CACHE = "goat-gamble-v7";
+var CACHE = "goat-gamble-v8";
 
 var PRECACHE = [
   "/",
