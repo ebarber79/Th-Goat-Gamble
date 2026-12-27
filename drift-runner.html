@@ -166,7 +166,7 @@
         <div class="howto" id="howto">
           <div class="hh">How to play</div>
           <p><b>Goal:</b> beat four rivals to the finish line. You start 5th of 5. Drift for turbo to pass them, or shoot one to spin it out. Bumping a rival only costs speed. Finish, then hit <b>Next Race</b>: you keep your score and car upgrades, and the rivals get quicker.</p>
-          <p><b>Three strikes:</b> your first two crashes into obstacles each cost a strike and slow you down, then you flash and can't be hit for a moment. The third crash ends the run. Each new race starts with zero strikes.</p>
+          <p><b>Three strikes:</b> your first two crashes into obstacles each cost a strike and slow you down, then you flash and can't be hit for a moment. The third crash ends the run. <b>Pass a rival and one strike comes off</b>, at most once every 20 seconds. Each new race starts with zero strikes.</p>
           <p><b>Speed boosters:</b> drive over the glowing green arrows for a burst of speed. Rivals use them too, so grab them first.</p>
           <p><b>On the road:</b> every city has its own style of rock, its own crowd and its own welcome. Watch for tires, cones, drums and hay bales. REX and JADE call the race; turn them off with <b>Commentary</b> in the pause menu.</p>
           <p class="ctl"><b>Keyboard:</b> Arrow keys / A D steer &middot; Space / Shift / Down drift &middot; F / X / J shoot (hold for auto-fire) &middot; M mute &middot; N music on/off &middot; P / Esc pause &middot; R restart &middot; 1&ndash;9, 0, &minus;, = pick a city &middot; C change car</p>
@@ -259,7 +259,7 @@
   // line up five cars: four rivals ahead in two columns, the player at the back
   function setupRace() {
     G.obs.length = 0; G.shots.length = 0; G.pickups.length = 0;
-    G.raceT = 0; G.lastCall = false; VO.last = {}; G.countT = COUNTDOWN; G.countN = 0; G.raceDone = false; G.place = 5; G.heat = 0; G.bumpCd = 0; G.strikes = 0; G.recoverT = 0; G.speed = 0; G.x = 0; G.vx = 0;
+    G.raceT = 0; G.lastCall = false; VO.last = {}; G.countT = COUNTDOWN; G.countN = 0; G.raceDone = false; G.place = 5; G.heat = 0; G.bumpCd = 0; G.strikes = 0; G.wipeFx = 0; G.wipeT = -99; G.cheer = 0.8; G.recoverT = 0; G.speed = 0; G.x = 0; G.vx = 0;
     G.boost = 0; G.boostLvl = 0; G.boostMul = 1; G.drift = false; G.charge = 0; G.dlevel = 0; G.driftPts = 0; G.energy = ENERGY_MAX;
     G.toss = null; voStop(); G.raceStart = G.pos + D_PLAYER + 4.6; G.raceEnd = G.raceStart + RACE_LEN; G.nextSpawn = G.raceStart + 70; placePads();
     var cars = []; for (var c = 1; c < CARS.length; c++) if (c !== G.car) cars.push(c);
@@ -321,13 +321,20 @@
         }
       }
     }
+    // passing a rival takes a strike off. They have to get clearly back in front before the same car counts again.
+    var wiped = false;
+    for (i = 0; i < G.racers.length; i++) {
+      k = G.racers[i]; gap = k.z - pz; if (k.ahead === undefined) k.ahead = gap > 0;
+      if (!k.ahead) { if (gap > 1.5) k.ahead = true; }
+      else if (gap < -0.9 && !k.fin && G.mode === "play") { k.ahead = false; G.cheer = Math.max(G.cheer || 0, 0.6); if (G.strikes > 0 && G.raceT - G.wipeT >= WIPE_CD) { G.wipeT = G.raceT; wiped = true; wipeStrike(); } }
+    }
     var pl = 1; for (i = 0; i < G.racers.length; i++) if (G.racers[i].fin || G.racers[i].z > pz) pl++;
-    if (pl !== G.place) { if (pl < G.place) popup("UP TO " + ORD[pl - 1] + "!", "#7CFF00"); if (G.raceT > 4) say(pl === 1 ? "lead" : pl < G.place ? "up" : "down"); G.place = pl; }
+    if (pl !== G.place) { if (pl === 1) G.cheer = 1; if (pl < G.place && !wiped) popup("UP TO " + ORD[pl - 1] + "!", "#7CFF00"); if (G.raceT > 4) say(pl === 1 ? "lead" : pl < G.place ? "up" : "down"); G.place = pl; }
     if (!G.lastCall && G.raceEnd - pz < 260) { G.lastCall = true; say("last"); }
   }
   function finishRace() {
     G.mode = "over"; G.raceDone = true; G.doneAt = performance.now(); G.upg = null; G.crashT = 0; G.drift = false; G.score += PLACE_PTS[G.place - 1];
-    say(G.place === 1 ? "win" : "fin"); beep(G.place === 1 ? 1320 : 880, 0.5); buzz([40, 40, 40]);
+    G.cheer = 1; say(G.place === 1 ? "win" : "fin"); beep(G.place === 1 ? 1320 : 880, 0.5); buzz([40, 40, 40]);
     var nb = saveScores(); showOverlay("finish", nb); markCity(); renderCar();
   }
   function drawRacer(k) {
@@ -401,7 +408,7 @@
         var len = Audio.ctx.sampleRate * 1.5, buf = Audio.ctx.createBuffer(1, len, Audio.ctx.sampleRate), d = buf.getChannelData(0);
         for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; Audio.noise = buf;
         Audio.nextTime = Audio.ctx.currentTime + 0.08; Audio.step = 0;
-        Audio.timer = setInterval(scheduleMusic, 25); voPreload(); loadHemi();
+        Audio.timer = setInterval(scheduleMusic, 25); voPreload(); loadHemi(); loadCrowd();
       }
       if (Audio.ctx.state === "suspended") Audio.ctx.resume();
     } catch (e) { /* audio unavailable */ }
@@ -647,6 +654,19 @@
       var c = Audio.ctx, s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(), sh = c.createBiquadFilter(); s.buffer = b; s.loop = true; g.gain.value = 0;
       sh.type = "lowshelf"; sh.frequency.value = 140; sh.gain.value = 5; lp.type = "lowpass"; lp.frequency.value = 2600; s.connect(sh); sh.connect(lp); lp.connect(g); g.connect(Audio.sfxGain); s.start(); HEMI = { s: s, g: g, lp: lp };
     }).catch(function () { HEMI = null; });
+  }
+  // the stands: a low crowd bed that swells for passes, erased strikes and the finish. Stays behind the engines, music and voices.
+  var CROWD = null;
+  function loadCrowd() {
+    if (CROWD) return; CROWD = {};
+    getBuf("gp/crowd.wav").then(decode).then(function (b) {
+      var c = Audio.ctx, s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(); s.buffer = b; s.loop = true; g.gain.value = 0; lp.type = "lowpass"; lp.frequency.value = 3200;
+      s.connect(lp); lp.connect(g); g.connect(Audio.sfxGain); s.start(); CROWD = G.CROWD = { s: s, g: g };
+    }).catch(function () { CROWD = null; });
+  }
+  function crowdTick() {
+    if (!CROWD || !CROWD.g) return; var on = G.mode === "play" || G.mode === "over" || G.mode === "crash", near = G.raceEnd - G.pos < 200 || G.pos - G.raceStart < 120 ? 1 : 0;
+    CROWD.lv = on ? (0.075 + 0.07 * near + 0.45 * (G.cheer || 0)) * (VO.cur ? 0.6 : 1) : 0; CROWD.g.gain.setTargetAtTime(CROWD.lv, Audio.ctx.currentTime, 0.15); G.crowdLv = CROWD.lv;
   }
   var GEARS = [0, 16, 22, 28, 35, 999];
   function distCurve(k) { var n = 1024, c = new Float32Array(n), i, x; for (i = 0; i < n; i++) { x = i * 2 / (n - 1) - 1; c[i] = Math.tanh(x * (1 + k * 0.1)) / Math.tanh(1 + k * 0.1); } return c; }
@@ -1099,6 +1119,12 @@
     "r_duke":["J","Duke has the lead! The old pro is showing them how it's done!"],
     "close_1":["R","They're nose to tail! You could throw a blanket over these cars!"],
     "close_2":["J","Side by side! Nobody wants to lift!"],
+    "clear_1_1":["R","What a pass! That wipes a strike away. Just one left on the board!"],
+    "clear_1_2":["J","Around the outside, and a strike comes off! Two strikes down to one!"],
+    "clear_0_1":["R","That pass earns it back! Zero strikes! The slate is clean!"],
+    "clear_0_2":["J","Car passed, strike erased! No strikes on the card!"],
+    "tally_1":["J","Strike count check! One on the board. Pass a car, and it's gone!"],
+    "tally_2":["R","Two strikes on the card! They need a pass, and they need it now!"],
     "race_1":["R","Stay off the cones, stay off the wall, and keep that hammer down!"],
     "race_2":["J","Three strikes and you're done out here, so pick your line carefully!"],
     "race_3":["J","Look at the people out here waving! What a crowd!"],
@@ -1106,8 +1132,8 @@
     "hold_2":["J","The leader is under pressure, and here they come!"],
     "back_1":["R","Long way back, but there's plenty of race left. Go get them!"]};
   var VO = { cur: null, q: null, last: {}, used: {}, bufs: {}, quiet: 0, adT: 14, acts: 0, log: [], sub: "", subT: 0 }; G.VO = VO;
-  var VO_PRI = { start: 6, wreck: 9, win: 9, fin: 9, strike: 7, lead: 6, last: 6, city: 5, up: 4, down: 4, spin: 4, turbo: 3, pad: 3, bump: 3, race: 1, ad: 1 };
-  var VO_CD = { up: 9, down: 11, lead: 14, spin: 7, bump: 14, turbo: 20, pad: 24, strike: 0, race: 0, ad: 0, city: 0, last: 60, start: 0, wreck: 0, win: 0, fin: 0 };
+  var VO_PRI = { start: 6, wreck: 9, win: 9, fin: 9, strike: 7, clear: 7, lead: 6, last: 6, city: 5, up: 4, down: 4, spin: 4, turbo: 3, pad: 3, bump: 3, race: 1, ad: 1 };
+  var VO_CD = { up: 9, down: 11, lead: 14, spin: 7, bump: 14, turbo: 20, pad: 24, strike: 0, clear: 0, race: 0, ad: 0, city: 0, last: 60, start: 0, wreck: 0, win: 0, fin: 0 };
   function voGet(id) { return VO.bufs[id] || (VO.bufs[id] = getBuf("dr/vo/" + id + ".mp3").catch(function (e) { delete VO.bufs[id]; throw e; })); }
   function voPreload() { if (VO.pre || !OPT.vo) return; VO.pre = true; var ids = Object.keys(LINES), i = 0; (function next() { if (i >= ids.length) return; voGet(ids[i++]).then(function () { setTimeout(next, 120); }, function () { VO.pre = false; }); })(); }
   function voPick(ev) { // least-used line of the group, never the one just heard
@@ -1136,17 +1162,18 @@
     return true;
   }
   function voTick(dt) {
+    crowdTick();
     if (G.mode === "pause" || G.mode === "menu") { if (VO.cur) voStop(); return; }
     var c = VO.cur; if (c && performance.now() > c.end) { VO.cur = null; VO.subT = 0; duck(false); c = null; }
     if (c) return;
-    if (VO.q) { var q = VO.q; VO.q = null; if (G.time - q.t < 5) { say(q.ev, q.group); return; } }
+    if (VO.q) { var q = VO.q; VO.q = null; if (G.time - q.t < 5 && !(/^(strike|clear)$/.test(q.group) && +q.ev.split("_")[1] !== G.strikes)) { say(q.ev, q.group); return; } }
     if (G.mode !== "play" || G.countT > 0) return;
     VO.quiet += dt; VO.adT -= dt;
     if (VO.adT <= 0 && VO.quiet > 0.7 && VO.acts >= 3 && G.raceEnd - G.pos > 500) { say("ad"); return; }
     if (VO.quiet < 2.6) return;
     // talk about what is actually happening on the road
     var pz = G.pos + D_PLAYER, lead = null, near = 0; G.racers.forEach(function (k) { if (!lead || k.z > lead.z) lead = k; if (Math.abs(k.z - pz) < 5) near++; });
-    var opt = []; if (near) opt.push("close"); if (G.place === 1) opt.push("hold_1"); else if (lead) opt.push("r_" + lead.name.toLowerCase());
+    var opt = []; if (G.strikes > 0 && G.raceT - G.wipeT >= WIPE_CD) opt.push("tally_" + G.strikes); if (near) opt.push("close"); if (G.place === 1) opt.push("hold_1"); else if (lead) opt.push("r_" + lead.name.toLowerCase());
     if (G.place === 1 && near) opt.push("hold_2"); if (G.place >= 4 && G.raceT > 15) opt.push("back_1"); opt.push("race");
     opt.sort(function (a, b) { return (VO.used["#" + a] || 0) - (VO.used["#" + b] || 0); }); var o = opt[0]; VO.used["#" + o] = (VO.used["#" + o] || 0) + 1; say(o, "race");
   }
@@ -2770,6 +2797,8 @@
       ctx.fillStyle = "rgba(8,10,28,.6)"; ctx.fillRect(sx, sy, 20, 20);
       ctx.lineWidth = 1.5; ctx.strokeStyle = hit ? "#ff3b3b" : "rgba(255,255,255,.45)"; ctx.strokeRect(sx, sy, 20, 20);
       if (hit) { ctx.shadowColor = "#ff3b3b"; ctx.shadowBlur = 8; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sx + 5, sy + 5); ctx.lineTo(sx + 15, sy + 15); ctx.moveTo(sx + 15, sy + 5); ctx.lineTo(sx + 5, sy + 15); ctx.stroke(); ctx.shadowBlur = 0; }
+      else if (si === G.strikes && G.wipeFx > 0) { // just erased: a green tick pops, then fades
+        var wf = Math.min(1, G.wipeFx / 0.5), wg = Math.max(0, G.wipeFx - 0.9) * 18; ctx.save(); ctx.globalAlpha = wf; ctx.strokeStyle = BULB; ctx.lineWidth = 2; ctx.strokeRect(sx - wg, sy - wg, 20 + wg * 2, 20 + wg * 2); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sx + 4, sy + 11); ctx.lineTo(sx + 8.5, sy + 15.5); ctx.lineTo(sx + 16, sy + 5); ctx.stroke(); ctx.restore(); }
     }
     ctx.font = "700 " + (fs * 0.72) + "px 'Trebuchet MS', system-ui, sans-serif";
     // drift meter: 3 charge levels (blue / orange / purple), multiplier, perfect-release cue
@@ -3126,7 +3155,15 @@
     for (var i = G.particles.length - 1; i >= 0; i--) { var p = G.particles[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt; if (p.t > p.life) G.particles.splice(i, 1); }
     for (var j = G.smoke.length - 1; j >= 0; j--) { var sm = G.smoke[j]; sm.t += dt; sm.x += sm.vx * dt; sm.y += sm.vy * dt; sm.vx *= 0.97; sm.r += sm.gr * dt; if (sm.t > sm.life) G.smoke.splice(j, 1); }
     for (j = G.skids.length - 1; j >= 0; j--) { G.skids[j].t += dt; if (G.skids[j].t > 0.8) G.skids.splice(j, 1); }
-    G.edgeGlow = Math.max(0, G.edgeGlow - dt * 1.5);
+    G.edgeGlow = Math.max(0, G.edgeGlow - dt * 1.5); G.wipeFx = Math.max(0, (G.wipeFx || 0) - dt); G.cheer = Math.max(0, (G.cheer || 0) - dt * 0.33);
+  }
+  var WIPE_CD = 20;   // seconds between erased strikes: cars swap places a lot, and without this nobody ever wrecks
+  function wipeStrike() {
+    G.strikes--; G.wiped = (G.wiped || 0) + 1; G.wipeFx = 1.2; G.cheer = 1; say("clear_" + G.strikes);
+    popup(G.strikes ? "PASS! STRIKE ERASED" : "PASS! CLEAN SLATE", BULB); G.edgeGlow = 1; G.edgeCol = BULB; buzz([20, 30, 20]);
+    burst(playerScreenX(), groundY(D_PLAYER) - 20, 26, BULB, 340); burst(playerScreenX(), groundY(D_PLAYER) - 20, 12, "#ffffff", 260);
+    if (!audioReady()) return; var c = Audio.ctx, t = c.currentTime;
+    [0, 4, 7, 12].forEach(function (st, i) { var o = c.createOscillator(), g = c.createGain(), tt = t + i * 0.07; o.type = "triangle"; o.frequency.value = mtof(76 + st); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.2, tt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.35); o.connect(g); g.connect(Audio.sfxGain); o.start(tt); o.stop(tt + 0.4); });
   }
   function strike(o, i) {
     G.strikes++; G.obs.splice(i, 1);
