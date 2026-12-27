@@ -16,7 +16,7 @@ After one visit the games open offline.
 | 📈 Beat the Market | `beat-the-market.html` | Forex Practice Desk from [ebarber79/forex-practice-desk](https://github.com/ebarber79/forex-practice-desk). Simulated prices and $10,000 of fake money. Not a broker and not financial advice. |
 | ⚡ Neon Dash | [external](https://neondash.gridlas.com/) | Neon endless runner — jump & dash, bank your gems. |
 
-Chess, Connect Four and Blackjack are single self-contained HTML files. Green Light Grand Prix is one HTML file plus its art and audio in `gp/`. Drift Runner and Beat the Market are too, apart from the shared `pwa.js` that registers the site service worker. No build step and no CDN.
+Chess, Connect Four and Blackjack are single self-contained HTML files. Green Light Grand Prix is one HTML file plus its art and audio in `gp/`. Drift Runner is one HTML file plus its music, voices, engine loop and city stickers in `dr/` (without them it falls back to built-in synth sound). Beat the Market is self-contained too, apart from the shared `pwa.js` that registers the site service worker. No build step and no CDN.
 
 ## Offline and install
 
