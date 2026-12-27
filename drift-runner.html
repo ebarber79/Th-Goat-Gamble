@@ -336,7 +336,7 @@
     ctx.save(); ctx.globalAlpha = Math.min(1, (VIEW - d) / 8);
     ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.beginPath(); ctx.ellipse(cx, base, w * 0.62, w * 0.09, 0, 0, 7); ctx.fill();
     ctx.save(); ctx.translate(cx, base); ctx.rotate(k.tilt * 0.12 + (k.spinT > 0 ? Math.sin(k.spinT * 18) * 0.35 : 0)); if (k.spinT > 0) ctx.scale(Math.max(0.35, Math.abs(Math.cos(k.spinT * 11))), 1);
-    G.sway = -k.tilt * 0.3 + Math.sin(animT * 12 + k.f * 90) * 0.03 * Math.min(1, k.v / 14); drawCarFor(k.car, 1, w, h, k.c, TIERS[0]); G.carDrawn = was;
+    G.sway = -k.tilt * 0.3 + Math.sin(animT * 12 + k.f * 90) * 0.03 * Math.min(1, k.v / 14); drawCarFor(k.car, 1, w, h, k.c, TIERS[0], k.name); G.carDrawn = was;
     if (k.boostT > 0) flame(0, -h * 0.05, w * 0.12, h * (0.4 + Math.random() * 0.4), "#ffe14a", "#ffffff");
     ctx.restore();
     if (w > 16) { ctx.font = "800 " + Math.max(9, Math.min(14, Math.round(w * 0.2))) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillText(k.name, cx + 1, base - h * 1.12 + 1); ctx.fillStyle = "#fff"; ctx.fillText(k.name, cx, base - h * 1.12); }
@@ -1239,13 +1239,18 @@
     ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = Math.max(1, w * 0.01); ctx.beginPath(); ctx.moveTo(-0.42 * w, -0.45 * h); ctx.lineTo(0.42 * w, -0.45 * h); ctx.stroke();
     ctx.restore();
   }
-  function antenna(w, h, col, sway) {
-    if (w < 5) return; var L = w * 1.5, bx = w * 0.3, by = -h * 0.6, sw = Math.max(-0.6, Math.min(0.6, sway)), tx = bx + sw * L, ty = by - L * (1 - sw * sw * 0.35), fw = w * 0.38, fl = Math.sin(animT * 17 + bx) * w * 0.03, dir = sw > 0.12 ? -1 : 1;
+  // every driver has their own antenna colour; the tip is a light-green bulb that blinks (each car on its own beat)
+  var ANT_COL = { YOU: "#ffe600", BLAZE: "#ff3b30", VIPER: "#b45cff", NOVA: "#2fb4ff", DUKE: "#ff5fc8" }, BULB = "#8dff9a";
+  function antenna(w, h, who, sway) {
+    if (w < 5) return; var col = ANT_COL[who] || ANT_COL.YOU, a0 = ctx.globalAlpha, beat = (animT * 1.4 + (who || "YOU").charCodeAt(0) * 0.37) % 1, lit = beat < 0.5 ? 1 : beat < 0.62 ? 1 - (beat - 0.5) / 0.12 : beat > 0.92 ? (beat - 0.92) / 0.08 : 0, L = w * 1.5, bx = w * 0.3, by = -h * 0.6, sw = Math.max(-0.6, Math.min(0.6, sway)), tx = bx + sw * L, ty = by - L * (1 - sw * sw * 0.35), fw = w * 0.38, fl = Math.sin(animT * 17 + bx) * w * 0.03, dir = sw > 0.12 ? -1 : 1;
     ctx.save(); ctx.shadowBlur = 0; ctx.lineCap = "round"; ctx.fillStyle = "#15151f"; ctx.fillRect(bx - w * 0.035, by - w * 0.05, w * 0.07, w * 0.07);
-    ctx.strokeStyle = "#0b0b14"; ctx.lineWidth = Math.max(1.5, w * 0.042); ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + sw * L * 0.15, by - L * 0.6, tx, ty); ctx.stroke();
-    ctx.strokeStyle = "#e9edff"; ctx.lineWidth = Math.max(0.8, w * 0.02); ctx.stroke();
+    ctx.strokeStyle = "#0b0b14"; ctx.lineWidth = Math.max(2.2, w * 0.062); ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + sw * L * 0.15, by - L * 0.6, tx, ty); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.3, w * 0.036); ctx.stroke();
     ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + dir * fw, ty + w * 0.09 + fl); ctx.lineTo(tx - sw * w * 0.12, ty + w * 0.2); ctx.fill();
-    ctx.fillStyle = "#ff3b3b"; ctx.beginPath(); ctx.arc(tx, ty, Math.max(1.4, w * 0.045), 0, 7); ctx.fill(); ctx.restore(); G.antennas = (G.antennas || 0) + 1;
+    var R = Math.max(1.8, w * 0.058); if (lit > 0) glow(tx, ty, R * 4.2, BULB, a0 * lit * 0.9); ctx.globalAlpha = a0;
+    ctx.fillStyle = "#1f5a33"; ctx.beginPath(); ctx.arc(tx, ty, R, 0, 7); ctx.fill();
+    if (lit > 0) { ctx.globalAlpha = a0 * lit; ctx.fillStyle = BULB; ctx.fill(); }
+    ctx.globalAlpha = a0 * (0.45 + 0.55 * lit); ctx.fillStyle = "#f2fff4"; ctx.beginPath(); ctx.arc(tx - R * 0.3, ty - R * 0.32, R * 0.32, 0, 7); ctx.fill(); ctx.restore(); G.antennas = (G.antennas || 0) + 1;
   }
 
   // ---- speed boosters: glowing green arrow pads. Anyone who drives over one gets a burst, rivals included.
@@ -3239,7 +3244,7 @@
     finally { ctx = keep; }
     G.carPreviewDrawn = (G.carPreviewDrawn || 0) + 1;
   }
-  function drawCarFor(ci, tier, w, h, col, T) { var c = CARS[ci] || CARS[0]; G.carDrawn = c.id; antenna(w, h, c.paint || col, G.sway || 0); if (!c.paint) drawCarBody(tier, w, h, col, T); else drawRide(c, tier, w, h, col, T); carDetail(ci, w, h, col); }
+  function drawCarFor(ci, tier, w, h, col, T, who) { var c = CARS[ci] || CARS[0]; G.carDrawn = c.id; antenna(w, h, who || "YOU", G.sway || 0); if (!c.paint) drawCarBody(tier, w, h, col, T); else drawRide(c, tier, w, h, col, T); carDetail(ci, w, h, col); }
   function drawRide(c, tier, w, h, col, T) {
     var lw = Math.max(1.5, w * 0.03), P = c.paint, TR = c.trim, S = c.stripe, k = c.id, j, tnow = G.time || performance.now() / 1000;
     ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = w * 0.18;
