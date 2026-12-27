@@ -9,23 +9,23 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Drift Runner" />
 <meta name="format-detection" content="telephone=no" />
-<meta name="description" content="Drift Runner — a neon 3D endless racing game." />
+<meta name="description" content="Drift Runner — a neon 3D five-car racing game." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23070812'/%3E%3Cpath d='M32 10 L54 56 L10 56 Z' fill='none' stroke='%2300f0ff' stroke-width='4'/%3E%3Cpath d='M32 26 L42 56 L22 56 Z' fill='%23ff2bd6'/%3E%3C/svg%3E" />
 <title>Drift Runner — The GOAT Gamble</title>
-<meta name="description" content="Play Drift Runner free in your browser — a neon endless racer. Drift, shoot and race through twelve cities. No sign-up, no downloads, works offline.">
+<meta name="description" content="Play Drift Runner free in your browser — a neon five-car racer. Drift, shoot and race through twelve cities. No sign-up, no downloads, works offline.">
 <link rel="canonical" href="https://thegoatgamble.com/drift-runner.html">
 <link rel="manifest" href="manifest.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="The GOAT Gamble">
 <meta property="og:title" content="Drift Runner — The GOAT Gamble">
-<meta property="og:description" content="Play Drift Runner free in your browser — a neon endless racer. Drift, shoot and race through twelve cities. No sign-up, no downloads.">
+<meta property="og:description" content="Play Drift Runner free in your browser — a neon five-car racer. Drift, shoot and race through twelve cities. No sign-up, no downloads.">
 <meta property="og:url" content="https://thegoatgamble.com/drift-runner.html">
 <meta property="og:image" content="https://thegoatgamble.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Drift Runner — The GOAT Gamble">
-<meta name="twitter:description" content="Neon endless racer. Drift, shoot and race through twelve cities. No sign-up.">
+<meta name="twitter:description" content="Neon five-car racer. Drift, shoot and race through twelve cities. No sign-up.">
 <meta name="twitter:image" content="https://thegoatgamble.com/og.png">
 <style>
   :root { --cyan:#00f0ff; --pink:#ff2bd6; --yellow:#ffe14a; --bg:#070812; }
@@ -149,7 +149,7 @@
   <div id="overlay">
     <div class="panel">
       <h1 id="ovTitle">Drift <span>Runner</span></h1>
-      <p class="sub" id="ovSub">Neon Endless Racer</p>
+      <p class="sub" id="ovSub">Neon 5-Car Racing</p>
       <p class="sub" style="letter-spacing:.08em;margin-top:-8px"><a href="./" style="color:#00f0ff;text-decoration:none">← The GOAT Gamble</a></p>
       <div class="stats" id="ovStats"></div>
       <div id="garage"></div>
@@ -165,8 +165,8 @@
       <div class="help" id="ovHelp">
         <div class="howto" id="howto">
           <div class="hh">How to play</div>
-          <p><b>Goal:</b> race, dodge or shoot traffic, score points, upgrade your car.</p>
-          <p><b>Three strikes:</b> your first two crashes each cost a strike and slow you down, then you flash and can't be hit for a moment. The third crash ends the run.</p>
+          <p><b>Goal:</b> beat four rivals to the finish line. You start 5th of 5. Drift for turbo to pass them, or shoot one to spin it out. Bumping a rival only costs speed. Finish, then hit <b>Next Race</b>: you keep your score and car upgrades, and the rivals get quicker.</p>
+          <p><b>Three strikes:</b> your first two crashes into obstacles each cost a strike and slow you down, then you flash and can't be hit for a moment. The third crash ends the run. Each new race starts with zero strikes.</p>
           <p class="ctl"><b>Keyboard:</b> Arrow keys / A D steer &middot; Space / Shift / Down drift &middot; F / X / J shoot (hold for auto-fire) &middot; M mute &middot; N music on/off &middot; P / Esc pause &middot; R restart &middot; 1&ndash;9, 0, &minus;, = pick a city &middot; C change car</p>
           <p class="ctl"><b>Touch:</b> hold the left / right half to steer &middot; hold <b>DRIFT</b> to drift &middot; hold <b>FIRE</b> to shoot &middot; &#128266; mutes</p>
           <p><b>Drift boost:</b> hold drift while steering for a huge slide with smoke and glowing skid marks. The meter charges blue &rarr; orange &rarr; purple (<b>NICE / GREAT / INSANE</b>); edges and traffic raise your combo multiplier. Release on the <b>RELEASE!</b> flash for a perfect turbo and bonus points.</p>
@@ -218,8 +218,15 @@
     buildSky();
   }
 
+  // ---------- race ----------
+  var RACE_LEN = 3000, COUNTDOWN = 3, PLACE_PTS = [3000, 2000, 1200, 600, 300], ORD = ["1ST", "2ND", "3RD", "4TH", "5TH"];
+  var DRIVERS = [ // f = pace against the player's own speed curve, chase = how hard they push from behind
+    { name: "BLAZE", f: 1.07, chase: 1 }, { name: "VIPER", f: 1.03, chase: 0.9 }, { name: "NOVA", f: 0.99, chase: 0.8 }, { name: "DUKE", f: 0.95, chase: 0.7 } ];
+  function paceAt(t) { return Math.min(SPEED_MAX, SPEED0 + ACCEL * t * (1 + t / 240)); }
+
   // ---------- state ----------
   var G = {
+    racers: [], race: 1, raceT: 0, raceStart: 0, raceEnd: 1e9, countT: 0, place: 5, raceDone: false, bumpCd: 0,
     mode: "menu",            // menu | play | pause | crash | over
     pos: 0, speed: SPEED0, x: 0, vx: 0, tilt: 0,
     curve: 0, curveTarget: 0, curveTimer: 3, curveAcc: 0,
@@ -245,6 +252,123 @@
     G.shots.length = 0; G.energy = ENERGY_MAX; G.fireCd = 0; G.kills = 0; G.pickups.length = 0; G.rapidT = 0; G.pickupTimer = 16; G.muzzleT = 0; fireRapidClass();
     G.strikes = 0; G.recoverT = 0; G.tier = 1; G.track = TIERS[0].music; G.invuln = 0; G.upg = null; G.fireSide = 1; G.copTimer = 9; G.copKills = 0; G.copSpawned = 0;
     lastBiomeIdx = -1; lastBridge = false; G.bridge = 0; G.water = 0; G.lastDriftSfx = -9; G.slide = 0; G.driftT = 0; G.dlevel = 0; G.dmult = 1; G.driftPts = 0; G.driftBonus = 0; G.perfectUntil = 0; G.boostLvl = 0; G.boostMul = 1; G.edgeGlow = 0; G.smoke.length = 0; G.skids.length = 0; G.smokeAcc = 0; G.lastRelease = null; G.bannerT = 0;
+    G.race = 1; setupRace();
+  }
+  // line up five cars: four rivals ahead in two columns, the player at the back
+  function setupRace() {
+    G.obs.length = 0; G.shots.length = 0; G.pickups.length = 0;
+    G.raceT = 0; G.countT = COUNTDOWN; G.countN = 0; G.raceDone = false; G.place = 5; G.heat = 0; G.bumpCd = 0; G.strikes = 0; G.recoverT = 0; G.speed = 0; G.x = 0; G.vx = 0;
+    G.boost = 0; G.boostLvl = 0; G.boostMul = 1; G.drift = false; G.charge = 0; G.dlevel = 0; G.driftPts = 0; G.energy = ENERGY_MAX;
+    G.raceStart = G.pos + D_PLAYER + 4.6; G.raceEnd = G.raceStart + RACE_LEN; G.nextSpawn = G.raceStart + 70;
+    var cars = []; for (var c = 1; c < CARS.length; c++) if (c !== G.car) cars.push(c);
+    G.racers = DRIVERS.map(function (d, i) {
+      var ci = cars.splice((Math.random() * cars.length) | 0, 1)[0], x = i % 2 ? 0.45 : -0.45;
+      return { racer: true, name: d.name, chase: d.chase, f: d.f * (1 + 0.012 * Math.min(6, G.race - 1)), car: ci, c: CARS[ci].paint, w: 0.23, h: 0.17,
+        z: G.raceStart - 0.5 - i * 0.95, x: x, tx: x, v: 0, tilt: 0, spinT: 0, safeT: 0, boostT: 0, nextBoost: rand(6, 14), laneT: rand(1, 3), fin: 0 };
+    });
+  }
+  function nextRace() { G.race++; G.crashT = 0; G.popups.length = 0; setupRace(); G.mode = "play"; hideOverlay(); }
+  function beep(f, dur) {
+    if (!audioReady()) return; var c = Audio.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(Audio.sfxGain); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function spinRacer(k, sh) {
+    if (k.safeT > 0) return;
+    k.spinT = 1.1; k.safeT = 6; k.v *= 0.45; k.boostT = 0; G.score += 100; popup(k.name + " SPINS OUT +100", k.c);
+    var p = objScreen(k.z, k.x, k.h * 0.5); burst(p.cx, p.y, 26, k.c, 260); burst(p.cx, p.y, 12, "#ffffff", 200); sfxBoom(false); buzz(18);
+  }
+  function updateRacers(dt) {
+    var pz = G.pos + D_PLAYER, i, j, k, o;
+    G.bumpCd = Math.max(0, G.bumpCd - dt);
+    G.heat += ((G.boost > 0 ? 1.6 : 0) - G.heat) * Math.min(1, dt / 5);   // how much turbo the player has been using: rivals answer it
+    for (i = 0; i < G.racers.length; i++) {
+      k = G.racers[i]; k.spinT = Math.max(0, k.spinT - dt); k.safeT = Math.max(0, k.safeT - dt); k.boostT = Math.max(0, k.boostT - dt);
+      var gap = k.z - pz;
+      // pace: same speed curve as the player, eased when far ahead; behind, they push harder the further back they are, so a leader stays under pressure
+      var rub = gap > 20 ? -Math.min(0.14, (gap - 20) * 0.0014) : gap < 10 ? Math.min(0.3, (10 - gap) * 0.012) * k.chase * G.heat : 0;
+      if (G.raceT > k.nextBoost) { k.boostT = 1.8; k.nextBoost = G.raceT + rand(10, 18); }
+      var want = paceAt(G.raceT) * (k.f + rub) * (k.boostT > 0 ? 1.18 : 1);
+      if (k.spinT > 0) want *= 0.3;
+      k.v += Math.max(-26 * dt, Math.min((k.v < 10 ? 14 : 7) * dt, want - k.v));
+      // line: wander, but steer around obstacles, slower rivals and the player
+      k.laneT -= dt; if (k.laneT <= 0) { k.tx = rand(-0.7, 0.7); k.laneT = rand(2, 4.5); }
+      var look = 5 + k.v * 0.3, block = null, bd = look;
+      for (j = 0; j < G.obs.length; j++) { o = G.obs[j]; if (o.cop) continue; var dz = o.z - k.z; if (dz > -0.6 && dz < bd && Math.abs(o.x - k.tx) < (o.w + k.w) / 2 + 0.1) { bd = dz; block = o; } }
+      for (j = 0; j < G.racers.length; j++) { o = G.racers[j]; if (o === k) continue; dz = o.z - k.z; if (dz > 0 && dz < Math.min(bd, 4) && o.v < k.v + 1 && Math.abs(o.x - k.tx) < (o.w + k.w) / 2 + 0.06) { bd = dz; block = o; } }
+      if (gap < -0.2 && -gap < Math.min(bd, 5) && Math.abs(G.x - k.tx) < 0.32) block = { x: G.x, w: CAR_W };
+      if (block) {
+        var off = (block.w + k.w) / 2 + 0.16, a = block.x - off, b = block.x + off;
+        k.tx = a < -0.88 ? b : b > 0.88 ? a : Math.abs(a - k.x) < Math.abs(b - k.x) ? a : b; k.laneT = Math.max(k.laneT, 1);
+      }
+      var mx = k.spinT > 0 ? 0 : Math.max(-1.3 * dt, Math.min(1.3 * dt, (k.tx - k.x) * Math.min(1, 5 * dt)));
+      k.x = Math.max(-0.95, Math.min(0.95, k.x + mx)); k.tilt += ((dt > 0 ? mx / dt : 0) - k.tilt) * Math.min(1, dt * 8);
+      var z0 = k.z; k.z += k.v * dt;
+      for (j = G.obs.length - 1; j >= 0; j--) { o = G.obs[j]; if (!o.cop && o.z > z0 - 0.3 && o.z <= k.z + 0.3 && Math.abs(o.x - k.x) < (o.w + k.w) / 2 * 0.85) { // clipped one: it costs them too
+        G.obs.splice(j, 1); k.v *= 0.6; var q = objScreen(o.z, o.x, o.h * 0.5); if (o.z - G.pos > 0.6) burst(q.cx, q.y, 14, o.c, 200); } }
+      if (!k.fin && k.z >= G.raceEnd) k.fin = 1;
+      // side by side: keep the rivals from driving through each other
+      for (j = 0; j < i; j++) { o = G.racers[j]; var rx = k.x - o.x; if (Math.abs(o.z - k.z) < 0.9 && Math.abs(rx) < 0.25) { var pu = (0.25 - Math.abs(rx)) * Math.min(1, 6 * dt) * (rx < 0 ? -1 : 1); k.x += pu; o.x -= pu; } }
+      // contact with the player: a shove and lost speed, never a strike
+      gap = k.z - pz; var dx = k.x - G.x, lim = (k.w + CAR_W) / 2 * 0.95;
+      if (Math.abs(gap) < 0.75 && Math.abs(dx) < lim) {
+        var sg = dx < 0 ? -1 : 1, ov = lim - Math.abs(dx); k.x += sg * ov * 0.6; G.x -= sg * ov * 0.4; k.tx = Math.max(-0.88, Math.min(0.88, k.x + sg * 0.25)); k.laneT = 1.2;
+        if (G.bumpCd <= 0) {
+          G.bumpCd = 0.7; if (gap > 0) { G.speed *= 0.86; k.v *= 1.05; } else k.v *= 0.86;
+          G.shake = Math.max(G.shake, 0.25); popup("BUMP!", "#ffe14a"); sfxBoom(false); buzz(25);
+          burst(playerScreenX() + sg * 0.1 * roadHalf(D_PLAYER), groundY(D_PLAYER) - 14, 16, "#ffe14a", 260);
+        }
+      }
+    }
+    var pl = 1; for (i = 0; i < G.racers.length; i++) if (G.racers[i].fin || G.racers[i].z > pz) pl++;
+    if (pl !== G.place) { if (pl < G.place) popup("UP TO " + ORD[pl - 1] + "!", "#7CFF00"); G.place = pl; }
+  }
+  function finishRace() {
+    G.mode = "over"; G.raceDone = true; G.doneAt = performance.now(); G.upg = null; G.crashT = 0; G.drift = false; G.score += PLACE_PTS[G.place - 1];
+    beep(G.place === 1 ? 1320 : 880, 0.5); buzz([40, 40, 40]);
+    var nb = saveScores(); showOverlay("finish", nb); markCity(); renderCar();
+  }
+  function drawRacer(k) {
+    var d = k.z - G.pos; if (d < CAM_NEAR || d > VIEW) return;
+    var rh = roadHalf(d), cx = W / 2 + curveOff(d) + k.x * rh, base = groundY(d) - 1, w = CAR_W * rh * 1.15, h = w * 0.62, was = G.carDrawn;
+    ctx.save(); ctx.globalAlpha = Math.min(1, (VIEW - d) / 8);
+    ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.beginPath(); ctx.ellipse(cx, base, w * 0.62, w * 0.09, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(cx, base); ctx.rotate(k.tilt * 0.12 + (k.spinT > 0 ? Math.sin(k.spinT * 18) * 0.35 : 0)); if (k.spinT > 0) ctx.scale(Math.max(0.35, Math.abs(Math.cos(k.spinT * 11))), 1);
+    drawCarFor(k.car, 1, w, h, k.c, TIERS[0]); G.carDrawn = was;
+    if (k.boostT > 0) flame(0, -h * 0.05, w * 0.12, h * (0.4 + Math.random() * 0.4), "#ffe14a", "#ffffff");
+    ctx.restore();
+    if (w > 16) { ctx.font = "800 " + Math.max(9, Math.min(14, Math.round(w * 0.2))) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillText(k.name, cx + 1, base - h * 1.12 + 1); ctx.fillStyle = "#fff"; ctx.fillText(k.name, cx, base - h * 1.12); }
+    ctx.restore();
+  }
+  // checkered line across the road with an arch over it
+  function drawLine(o) {
+    var d = o.z - G.pos; if (d < CAM_NEAR || d > VIEW) return;
+    var i, j, n = 12; ctx.save(); ctx.globalAlpha = Math.min(1, (VIEW - d) / 8);
+    for (j = 0; j < 2; j++) {
+      var d0 = d + j * 0.45, d1 = d0 + 0.45, r0 = roadHalf(d0), r1 = roadHalf(d1), c0 = W / 2 + curveOff(d0), c1 = W / 2 + curveOff(d1), y0 = groundY(d0), y1 = groundY(d1);
+      for (i = 0; i < n; i++) { var a = -1 + 2 * i / n, b = a + 2 / n; ctx.fillStyle = (i + j) % 2 ? "#0b0b12" : "#f4f6ff"; ctx.beginPath(); ctx.moveTo(c0 + a * r0, y0); ctx.lineTo(c0 + b * r0, y0); ctx.lineTo(c1 + b * r1, y1); ctx.lineTo(c1 + a * r1, y1); ctx.fill(); }
+    }
+    var rh = roadHalf(d), cx = W / 2 + curveOff(d), y = groundY(d), top = y - rh * 1.05, bh = rh * 0.24, pw = Math.max(2, rh * 0.05);
+    ctx.fillStyle = "#c9cfe6"; ctx.fillRect(cx - rh * 1.14 - pw / 2, top, pw, y - top); ctx.fillRect(cx + rh * 1.14 - pw / 2, top, pw, y - top);
+    ctx.fillStyle = "#0b0b18"; ctx.fillRect(cx - rh * 1.17, top, rh * 2.34, bh); ctx.strokeStyle = o.col; ctx.lineWidth = Math.max(1, rh * 0.012); ctx.strokeRect(cx - rh * 1.17, top, rh * 2.34, bh);
+    ctx.fillStyle = "#fff"; ctx.font = "900 italic " + Math.max(4, bh * 0.7) + "px 'Trebuchet MS', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(o.text, cx, top + bh * 0.54);
+    ctx.restore();
+  }
+  // position, race number and a progress bar with all five cars, under the buttons at the top right
+  function drawRaceHud() {
+    var x1 = W - 14, y = 66, bw = Math.min(130, W * 0.32), x0 = x1 - bw, i;
+    ctx.save(); ctx.textBaseline = "top"; ctx.textAlign = "right"; ctx.shadowBlur = 10;
+    var col = G.place === 1 ? "#ffe14a" : "#ffffff"; ctx.fillStyle = col; ctx.shadowColor = col; ctx.font = "900 italic 30px 'Trebuchet MS', system-ui, sans-serif";
+    ctx.fillText(ORD[G.place - 1] + " / 5", x1, y); ctx.shadowBlur = 0;
+    ctx.fillStyle = "#b9c0ff"; ctx.font = "700 11px system-ui, sans-serif"; ctx.fillText("RACE " + G.race + "  \u00b7  " + Math.max(0, Math.ceil((G.raceEnd - G.pos - D_PLAYER) / RACE_LEN * 100 - 0.2)) + "% TO GO", x1, y + 36);
+    var by = y + 60; ctx.fillStyle = "rgba(255,255,255,.2)"; ctx.fillRect(x0, by - 1.5, bw, 3); ctx.fillStyle = "#fff"; ctx.fillRect(x1 - 1, by - 6, 2, 12);
+    function dot(z, c, rr) { var f = Math.max(0, Math.min(1, (z - G.raceStart) / RACE_LEN)); ctx.beginPath(); ctx.arc(x0 + f * bw, by, rr, 0, 7); ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = "#0b0b18"; ctx.stroke(); }
+    for (i = 0; i < G.racers.length; i++) dot(G.racers[i].z, G.racers[i].c, 4);
+    dot(G.pos + D_PLAYER, "#00f0ff", 5.5);
+    if (G.countT > 0 || G.raceT < 0.8) {
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = G.countT > 0 ? "#ffe14a" : "#7CFF00"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 24;
+      ctx.font = "900 italic " + Math.min(110, W * 0.26) + "px 'Trebuchet MS', system-ui, sans-serif"; ctx.fillText(G.countT > 0 ? String(Math.ceil(G.countT)) : "GO!", W / 2, H * 0.6);
+    }
+    ctx.restore();
   }
   function rand(a, b) { return a + Math.random() * (b - a); }
 
@@ -955,12 +1079,16 @@
       if (sh.kind === "missile") {
         var best = null, bs = 1e9;
         for (j = 0; j < G.obs.length; j++) { o = G.obs[j]; var dz = o.z - sh.z; if (dz > 0.3 && dz < 38) { var sc = dz + 10 * Math.abs(o.x - sh.x); if (sc < bs) { bs = sc; best = o; } } }
+        for (j = 0; j < G.racers.length; j++) { o = G.racers[j]; dz = o.z - sh.z; if (o.safeT <= 0 && dz > 0.3 && dz < 38) { sc = dz + 10 * Math.abs(o.x - sh.x); if (sc < bs) { bs = sc; best = o; } } }
         sh.tgt = best;
         if (best) { var want = Math.max(-2.8, Math.min(2.8, (best.x - sh.x) * 5)); sh.dx += (want - sh.dx) * Math.min(1, dt * 8); }
         else sh.dx *= Math.max(0, 1 - dt * 2);
         if (Math.random() < 0.7) { var ps = objScreen(sh.z, sh.x, 0.09); burst(ps.cx, ps.y + 6, 1, Math.random() < 0.5 ? "#ff9d4a" : "#aaaaaa", 50); }
       }
       var z1 = z0 + sh.sp * dt; sh.z = z1; sh.x += sh.dx * dt;
+      var hitR = null;
+      for (j = 0; j < G.racers.length; j++) { o = G.racers[j]; if (o.safeT <= 0 && o.z + 0.4 >= z0 && o.z - 0.4 <= z1 + 0.4 && Math.abs(o.x - sh.x) < o.w / 2 + sh.hw) hitR = o; }
+      if (hitR) { spinRacer(hitR, sh); G.shots.splice(i, 1); continue; }
       var hits = [];
       for (j = 0; j < G.obs.length; j++) { o = G.obs[j];
         if (o.z + 0.4 >= z0 && o.z - 0.4 <= z1 + 0.4 && Math.abs(o.x - sh.x) < o.w / 2 + sh.hw) hits.push(o); }
@@ -1188,12 +1316,10 @@
   // ---------- obstacles ----------
   var TYPES = [
     { name: "barrier", w: 0.34, h: 0.36, c: "#ff2bd6" },
-    { name: "pylon",   w: 0.16, h: 0.62, c: "#ffb020" },
-    { name: "rival",   w: 0.24, h: 0.42, c: "#ffe14a" },
-    { name: "wall",    w: 0.52, h: 0.34, c: "#ff3b3b" }
+    { name: "pylon",   w: 0.16, h: 0.62, c: "#ffb020" }
   ];
   function spawnRow(z) {
-    var n = Math.random() < 0.28 + Math.min(0.3, G.time / 200) ? 2 : 1;
+    var n = Math.random() < 0.15 ? 2 : 1;
     var used = [];
     for (var i = 0; i < n; i++) {
       var t = TYPES[(Math.random() * TYPES.length) | 0];
@@ -2600,14 +2726,19 @@
       if (G.crashT > 0.9) endRun();
       return;
     }
+    if (G.countT > 0) {                                  // on the grid: 3, 2, 1, GO
+      var cn = Math.ceil(G.countT); if (cn !== G.countN) { G.countN = cn; beep(520, 0.16); }
+      G.countT -= dt; if (G.countT <= 0) { G.countT = 0; beep(1040, 0.45); }
+      return;
+    }
+    G.raceT += dt;
     var steer = steerInput(), drifting = (keys.drift || touch.drift), wasDrift = G.drift;
     G.drift = drifting && G.speed > 9;
     if (G.drift && !wasDrift) driftStart();
 
     // speed
-    var maxS = SPEED_MAX;
-    var base = Math.min(maxS, SPEED0 + ACCEL * G.time * (1 + G.time / 240));
-    if (G.speed < base) G.speed = Math.min(base, G.speed + 5 * dt); else G.speed = base;
+    var base = paceAt(G.raceT);
+    if (G.speed < base) G.speed = Math.min(base, G.speed + (G.speed < 10 ? 14 : 5) * dt); else G.speed = base;
     var eff = G.speed;
     if (G.boost > 0) { G.boost -= dt; eff = G.speed * G.boostMul; if (G.boost <= 0) { G.boost = 0; G.boostLvl = 0; G.boostMul = 1; sfxBlowoff(); } }
     if (G.drift) eff *= 0.96;
@@ -2636,12 +2767,14 @@
     G.score += (G.pos - prev) * 0.5 * (G.boost > 0 ? 2 : 1);
 
     // spawn
-    while (G.nextSpawn < G.pos + VIEW) { spawnRow(G.nextSpawn); G.nextSpawn += Math.max(12, G.speed * 0.62) * rand(0.8, 1.45); }
+    while (G.nextSpawn < G.pos + VIEW && G.nextSpawn < G.raceEnd - 30) { spawnRow(G.nextSpawn); G.nextSpawn += Math.max(26, G.speed * 1.6) * rand(0.8, 1.45); }
 
     updateShots(dt);
     if (G.tier < TIERS.length && G.score >= TIERS[G.tier].at) upgradeTo(G.tier + 1);
 
     updateCops(dt, eff);
+    updateRacers(dt);
+    if (G.pos + D_PLAYER >= G.raceEnd) { finishRace(); return; }
 
     // collisions + near-miss
     var half = (CAR_W * 1.0) / 2;
@@ -2697,24 +2830,33 @@
     sfxBoom(true); buzz([70, 40, 140]);
   }
   function endRun() {
-    G.mode = "over"; G.upg = null;
+    G.mode = "over"; G.upg = null; G.raceDone = false;
+    var newBest = saveScores();
+    showOverlay("over", newBest); markCity(); renderCar();
+  }
+  function saveScores() {
     var s = Math.floor(G.score), newBest = s > G.best;
     if (newBest) { G.best = s; saveBest(s); }
     var cbs = loadCityBests(), rid = (BIOMES[G.runCity || 0] || BIOMES[0]).id; G.newCityBest = s > 0 && s > (+cbs[rid] || 0); if (G.newCityBest) { cbs[rid] = s; saveCityBests(cbs); }
     G.unlockMsg = ""; if (!ALL_CITIES_UNLOCKED) { var tb = CITY_TIER_UNLOCKED; refreshTiers(); if (CITY_TIER_UNLOCKED > tb) { rebuildRot(); G.unlockMsg = "New cities and cars unlocked!"; } }
-    showOverlay("over", newBest); markCity(); renderCar();
+    return newBest;
   }
 
   // ---------- overlay / modes ----------
   function showOverlay(kind, newBest) {
     overlay.classList.remove("hidden"); renderGarage(); document.body.classList.toggle("menu", kind === "menu"); hideTut();
     ovBtn2.style.display = "none"; ovHelp.style.display = ""; cityPick.style.display = kind === "pause" ? "none" : "";
-    var picker = kind !== "pause"; if (carPick) carPick.style.display = picker ? "" : "none"; if (cityBestEl) cityBestEl.style.display = picker ? "" : "none"; if (optsEl) optsEl.style.display = kind === "pause" ? "" : "none";
-    ovBtn.classList.remove("big"); ovBtn2.classList.remove("big"); overlay.classList.toggle("go", kind === "over");
+    var picker = kind !== "pause" && kind !== "finish"; if (kind === "finish") cityPick.style.display = "none"; if (carPick) carPick.style.display = picker ? "" : "none"; if (cityBestEl) cityBestEl.style.display = picker ? "" : "none"; if (optsEl) optsEl.style.display = kind === "pause" ? "" : "none";
+    ovBtn.classList.remove("big"); ovBtn2.classList.remove("big"); overlay.classList.toggle("go", kind === "over" || kind === "finish");
     if (kind === "menu") {
-      ovTitle.innerHTML = 'Drift <span>Runner</span>'; ovSub.textContent = "Neon Endless Racer"; ovStats.textContent = G.best ? "BEST " + G.best : ""; ovBtn.textContent = "Start";
+      ovTitle.innerHTML = 'Drift <span>Runner</span>'; ovSub.textContent = "Neon 5-Car Racing"; ovStats.textContent = G.best ? "BEST " + G.best : ""; ovBtn.textContent = "Start";
     } else if (kind === "pause") {
       ovTitle.innerHTML = "Paused"; ovSub.textContent = "Take a breath"; ovStats.textContent = "SCORE " + Math.floor(G.score) + "  \u00b7  BEST " + Math.max(G.best, Math.floor(G.score)); ovBtn.textContent = "Resume"; ovBtn2.textContent = "Restart"; ovBtn2.style.display = ""; ovHelp.style.display = "none"; applyOpt();
+    } else if (kind === "finish") {
+      ovTitle.innerHTML = ORD[G.place - 1] + ' <span>place</span>'; ovSub.textContent = G.place === 1 ? "\u2605 You win race " + G.race + " \u2605" : G.place <= 3 ? "On the podium in race " + G.race : "Race " + G.race + " finished";
+      var ord = G.racers.slice().sort(function (a, b) { return b.z - a.z; }).map(function (k) { return k.name; }); ord.splice(G.place - 1, 0, "YOU");
+      ovStats.innerHTML = '<div class="go-score">SCORE ' + fmtN(G.score) + '</div><div class="go-city">' + ord.map(function (n, i) { return (i + 1) + ". " + n; }).join(" \u00b7 ") + '</div><div class="go-misc">PLACE BONUS +' + fmtN(PLACE_PTS[G.place - 1]) + '  \u00b7  TIME ' + G.raceT.toFixed(1) + 's  \u00b7  STRIKES ' + G.strikes + '/' + MAX_STRIKES + '  \u00b7  BEST ' + fmtN(G.best) + (newBest ? ' \u2605' : '') + '</div>';
+      ovBtn.textContent = "Next Race"; ovBtn2.textContent = "Change City"; ovBtn2.style.display = ""; ovBtn.classList.add("big"); ovBtn2.classList.add("big"); ovHelp.style.display = "none";
     } else {
       var rc = G.runCity || 0, cb = cityBestOf(rc), lc2 = G.cityIdx;
       ovTitle.innerHTML = "Crashed"; ovSub.textContent = (G.newCityBest ? "\u2605 New " + cityLabel(rc) + " best \u2605" : newBest ? "\u2605 New best score \u2605" : "Three strikes, you're out") + (G.unlockMsg ? "  \u00b7  " + G.unlockMsg : "");
@@ -2871,10 +3013,10 @@
   G.setTiering = function (on) { ALL_CITIES_UNLOCKED = !on; try { localStorage.setItem("driftRunner.tiers", on ? "on" : "off"); } catch (e) {} refreshTiers(); rebuildRot(); if (!cityUnlocked(G.startCity)) G.startCity = 0; if (!carUnlocked(G.car)) G.car = 0; markCity(); renderCar(); return { unlockedTier: CITY_TIER_UNLOCKED, rot: ROT.slice() }; };
   G.tiering = function () { return { all: ALL_CITIES_UNLOCKED, unlockedTier: CITY_TIER_UNLOCKED, scores: TIER_SCORES.slice() }; };
   G.propsNow = function () { var l = []; collectProps(l); return l.map(function (p) { return p.prop; }); };
-  function goChangeCity() { G.mode = "menu"; if (G.obs) G.obs.length = 0; if (G.shots) G.shots.length = 0; if (G.pickups) G.pickups.length = 0; G.speed = SPEED0; showOverlay("menu"); setStartCity(G.startCity); markCity(); renderCar(); try { cityPick.scrollIntoView({ block: "nearest" }); } catch (e) {} }
+  function goChangeCity() { G.mode = "menu"; G.raceDone = false; G.racers.length = 0; G.raceEnd = 1e9; G.raceStart = -1e9; if (G.obs) G.obs.length = 0; if (G.shots) G.shots.length = 0; if (G.pickups) G.pickups.length = 0; G.speed = SPEED0; showOverlay("menu"); setStartCity(G.startCity); markCity(); renderCar(); try { cityPick.scrollIntoView({ block: "nearest" }); } catch (e) {} }
   G.goChangeCity = goChangeCity;
   function markCity() { var bs = cityPick.querySelectorAll("button"); for (var i = 0; i < bs.length; i++) { bs[i].classList.toggle("on", +bs[i].getAttribute("data-city") === G.startCity); bs[i].setAttribute("aria-pressed", +bs[i].getAttribute("data-city") === G.startCity ? "true" : "false"); } markLocks(); }
-  function setStartCity(i) { i = i | 0; if (i < 0 || i >= BIOMES.length || !cityUnlocked(i)) return; G.startCity = i; try { localStorage.setItem("driftRunner.city", String(G.startCity)); } catch (e) {} markCity(); if (G.mode === "menu" || G.mode === "over") G.pos = cityPos(G.startCity) + 8; }
+  function setStartCity(i) { i = i | 0; if (i < 0 || i >= BIOMES.length || !cityUnlocked(i)) return; G.startCity = i; try { localStorage.setItem("driftRunner.city", String(G.startCity)); } catch (e) {} markCity(); if (G.mode === "menu" || (G.mode === "over" && !G.raceDone)) { G.pos = cityPos(G.startCity) + 8; G.racers.length = 0; G.raceEnd = 1e9; G.raceStart = -1e9; } }
   cityPick.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("button"); if (!b) return; setStartCity(+b.getAttribute("data-city")); b.blur(); });
   G.setStartCity = setStartCity; markCity();
   function hideOverlay() { overlay.classList.add("hidden"); document.body.classList.remove("menu"); }
@@ -2882,7 +3024,7 @@
   function pauseGame() { if (G.mode === "play") { G.mode = "pause"; keys.left = keys.right = keys.drift = keys.fire = false; touch.dir = 0; touch.drift = false; touch.fire = false; driftBtn.classList.remove("on"); fireBtn.classList.remove("on"); showOverlay("pause"); } }
   function resumeGame() { if (G.mode === "pause") { G.mode = "play"; hideOverlay(); } }
   function primary() {
-    if (G.mode === "menu" || G.mode === "over") startGame(); else if (G.mode === "pause") resumeGame();
+    if (G.mode === "over" && G.raceDone) { if (performance.now() - G.doneAt > 600) nextRace(); } else if (G.mode === "menu" || G.mode === "over") startGame(); else if (G.mode === "pause") resumeGame();
   }
   ovBtn.addEventListener("click", primary);
   ovBtn2.addEventListener("click", function () { if (G.mode === "over") goChangeCity(); else startGame(); });
@@ -2949,12 +3091,12 @@
     ctx.clearRect(-20, -20, W + 40, H + 40);
     drawSky(); drawRoad(); drawStreaks(); drawSkids(); drawSmoke(); drawPlayerTrails();
     // draw far-to-near
-    var list = G.obs.slice(); collectProps(list); list.sort(function (a, b) { return b.z - a.z; });
+    var list = G.obs.concat(G.racers); if (G.mode !== "menu" && !G.raceDone) list.push({ line: true, z: G.raceStart, text: "START", col: "#7CFF00" }, { line: true, z: G.raceEnd, text: "FINISH", col: "#ffe14a" }); collectProps(list); list.sort(function (a, b) { return b.z - a.z; });
     var drewPlayer = false;
     for (var i = 0; i < list.length; i++) {
       var dz = list[i].z - G.pos;
       if (!drewPlayer && dz < D_PLAYER) { drawPlayer(); drewPlayer = true; }
-      if (list[i].prop) drawProp(list[i]); else drawObstacle(list[i]);
+      if (list[i].prop) drawProp(list[i]); else if (list[i].racer) drawRacer(list[i]); else if (list[i].line) drawLine(list[i]); else drawObstacle(list[i]);
     }
     if (!drewPlayer && G.mode !== "menu") drawPlayer();
     drawPickups(); if (G.mode !== "menu") drawShots(); if (G.muzzleT > 0 && G.mode !== "menu") drawMuzzle();
@@ -2962,7 +3104,7 @@
     for (var p = 0; p < G.particles.length; p++) { var q = G.particles[p]; ctx.globalAlpha = Math.max(0, 1 - q.t / q.life); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 3, 3); }
     ctx.globalAlpha = 1;
     drawRain();
-    if (G.mode !== "menu") { drawEdgeGlow(); drawCopWarning(); drawRearView(); drawHUD(); drawRapidHud(); drawBanner(); }
+    if (G.mode !== "menu") { drawEdgeGlow(); drawCopWarning(); drawRearView(); drawHUD(); if (G.mode !== "over") drawRaceHud(); drawRapidHud(); drawBanner(); }
     ctx.restore();
   }
 
