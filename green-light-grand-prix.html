@@ -44,7 +44,7 @@
 /* GREEN LIGHT GRAND PRIX — Night Speedway. Browser port of the pygame game (gokart/game).
    Simulation is a line-by-line port of track.py / karts.py / main.py; rendering is a geometric 3D chase view. */
 const W = 380, H = 660, HZ = 150, LAPS = 3;
-const ROAD_HALF = 5.0, LANE = 2.5, CAR_LEN = 3.9, RADIUS = 1.15, WHEELBASE = 1.6;
+const ROAD_HALF = 6.0, LANE = 3.0, CAR_LEN = 3.9, RADIUS = 1.15, WHEELBASE = 1.6;
 const Q = new URLSearchParams(location.search);
 const AUTOTEST = Q.get('autotest') === '1';
 const SHOT = Q.get('shot');
@@ -70,7 +70,7 @@ const hypot = Math.hypot;
 // ---------------------------------------------------------------- track.py
 const CONTROL = [[0, 0], [60, 0], [105, 2], [135, 18], [143, 48], [126, 72], [96, 78], [82, 98], [92, 126],
   [122, 140], [152, 150], [166, 180], [142, 202], [92, 204], [42, 198], [12, 178], [-4, 142],
-  [14, 112], [8, 82], [-22, 62], [-32, 32], [-22, 8]];
+  [14, 112], [8, 82], [-22, 62], [-32, 32], [-22, 8]].map(p => [p[0] * 1.15, p[1] * 1.15]);
 
 function catmullRomClosed(pts, step) {
   const n = pts.length, dx = [], dy = [];
@@ -107,7 +107,7 @@ function catmullRomClosed(pts, step) {
 }
 
 class Light {
-  constructor(s, off) { this.s = s; this.phase_offset = off; this.green = 7.0; this.yellow = 2.0; this.red = 5.5; }
+  constructor(s, off) { this.s = s; this.phase_offset = off; this.green = 7.0; this.yellow = 2.0; this.red = 4.0; }
   state(t) {
     const c = pmod(t + this.phase_offset, this.green + this.yellow + this.red);
     return c < this.green ? 'green' : c < this.green + this.yellow ? 'yellow' : 'red';
@@ -138,7 +138,7 @@ class Track {
     }
     const L = this.length;
     this.lights = [new Light(0.27 * L, 0.0), new Light(0.88 * L, 6.0)];
-    this.zone = [0.36 * L, 0.50 * L];
+    this.zone = [0.40 * L, 0.48 * L];
     this.zone_limit = 30 / 3.6;
     this.crossing = 0.60 * L;
     this.stopped_car_s = 0.75 * L;
@@ -200,12 +200,14 @@ function inApron(track, s, lat) { return Math.abs(s - track.bay_s) < 8 && -ROAD_
 
 // ---------------------------------------------------------------- karts.py
 function Controls(o) {
-  return Object.assign({ throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, o || {});
+  return Object.assign({ throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false, reverse: false }, o || {});
 }
 
 // Turbo levels: hold boost to climb TURBO -> SUPER -> HYPER (same tuning as karts.py). Index 0 = not boosting.
 const TURBO_HOLD = [0.9, 2.0];
-const TURBO_ACCEL = [9.0, 15.0, 20.0, 26.0];
+const TURBO_ACCEL = [13.0, 20.0, 26.0, 33.0];
+const DRAG = 0.0105, BRAKE = 24.0;                  // flat out ~ 110, 150, 185, 230 km/h by turbo level
+const REVERSE_ACCEL = 9.0, REVERSE_MAX = 9.0;
 const TURBO_DRAG = [1.0, 0.86, 0.74, 0.62];
 const TURBO_BURN = [0.0, 26.0, 32.0, 40.0];
 const TURBO_NAME = ['', 'TURBO', 'SUPER TURBO', 'HYPER TURBO'];
@@ -214,7 +216,7 @@ const TURBO_COL = [[0, 0, 0], [255, 150, 40], [70, 190, 255], [210, 110, 255]];
 class Kart {
   constructor(name, sprite, x, y, heading) {
     Object.assign(this, { name, sprite, x, y, heading, vx: 0, vy: 0, yaw_rate: 0, boost: 30, progress: 0, s: 0,
-      lateral: 0, idx: null, finished_at: null, on_grass: false, drifting: false, boosting: false, turbo: 0, boost_hold: 0, skill: 1.0 });
+      lateral: 0, idx: null, finished_at: null, on_grass: false, drifting: false, boosting: false, turbo: 0, boost_hold: 0, skill: 1.0, spin: false });
     this.ctl = Controls();
   }
   get speed() { return hypot(this.vx, this.vy); }
@@ -240,17 +242,18 @@ class Kart {
       this.turbo = 1 + (this.boost_hold >= TURBO_HOLD[0]) + (this.boost_hold >= TURBO_HOLD[1]);
       this.boost = Math.max(0, this.boost - TURBO_BURN[this.turbo] * dt);
     } else { this.boost_hold = Math.max(0, this.boost_hold - 4.0 * dt); this.turbo = 0; }   // brief lift keeps the level
-    let accel = c.throttle * TURBO_ACCEL[this.turbo] * this.skill;
+    let accel = c.reverse ? 0 : c.throttle * TURBO_ACCEL[this.turbo] * this.skill;
+    if (c.reverse && vl <= 0.5) accel -= REVERSE_ACCEL;
     if (c.brake > 0) {
-      if (vl > 0.5) accel -= c.brake * 18.0;
+      if (vl > 0.5) accel -= c.brake * BRAKE;
       else if (c.throttle < 0.1) accel -= c.brake * 5.0;
     }
     const c1 = 0.1 + (this.on_grass ? 1.4 : 0);
-    accel -= c1 * vl + 0.014 * TURBO_DRAG[this.turbo] * vl * Math.abs(vl);
-    if (Math.abs(vl) < 0.2 && c.throttle < 0.05 && c.brake === 0) vl *= 0.9;
+    accel -= c1 * vl + DRAG * TURBO_DRAG[this.turbo] * vl * Math.abs(vl);
+    if (Math.abs(vl) < 0.2 && c.throttle < 0.05 && c.brake === 0 && !c.reverse) vl *= 0.9;
     let nvl = vl + accel * dt;
     if (vl > 0 && nvl < 0 && c.brake > 0 && c.throttle < 0.1 && vl > 0.5) nvl = 0;
-    vl = Math.max(-6.0, nvl);
+    vl = Math.max(c.reverse ? -REVERSE_MAX : -6.0, nvl);
     const maxDelta = 0.55 / (1 + Math.abs(vl) / 14);
     let yaw = vl / WHEELBASE * Math.tan(c.steer * maxDelta);
     const hb = c.handbrake && Math.abs(vl) > 4;
@@ -269,8 +272,9 @@ class Kart {
   }
 }
 
+const LAUNCH_T = 2.0;                 // seconds of wheelspin and door-banging after the green
 class Driver {
-  constructor(base_speed, lane = -LANE) { this.base_speed = base_speed; this.lane = lane; this.target_lane = lane; this.note = ''; }
+  constructor(base_speed, lane = -LANE) { this.base_speed = base_speed; this.lane = lane; this.target_lane = lane; this.note = ''; this.lean = false; }
   control(k, game) {
     const tr = game.track;
     const v = k.v_long;
@@ -282,17 +286,26 @@ class Driver {
       const gap = o.progress - k.progress;
       if (0 < gap && gap < 9 && Math.abs(o.lateral - k.lateral) < 2.2 && o.speed < k.speed + 0.5)
         lane = o.lateral < 0 ? LANE : -LANE;
+      // a car alongside: hold this side of the road instead of turning in on it
+      if (Math.abs(gap) < 5 && Math.abs(lane - k.lateral) > 1 && (lane - k.lateral) * (o.lateral - k.lateral) > 0)
+        lane = o.lateral < k.lateral ? LANE : -LANE;
     }
-    this.target_lane += clamp(lane - this.target_lane, -3 * game.dt, 3 * game.dt);
+    let rate = 3;
+    if (this.lean && game.race_t < LAUNCH_T) {           // off the line the rivals lean on whoever is beside them
+      let o = null;
+      for (const q of game.karts) if (q !== k && Math.abs(q.progress - k.progress) < 7 && (!o || Math.abs(q.progress - k.progress) < Math.abs(o.progress - k.progress))) o = q;
+      if (o) { lane = o.lateral + (k.lateral >= o.lateral ? 2.2 : -2.2); rate = 5; }
+    }
+    this.target_lane += clamp(lane - this.target_lane, -rate * game.dt, rate * game.dt);
 
     let vt = this.base_speed;
     const kappa = tr.max_curv_ahead(k.s, 18 + v);
-    if (kappa > 1e-4) vt = Math.min(vt, Math.sqrt(13.0 / kappa));
+    if (kappa > 1e-4) vt = Math.min(vt, Math.sqrt(17.0 / kappa));
     const [z0, z1] = tr.zone;
     const lim = tr.zone_limit - 0.6;
     const dz = aheadOf(tr, k.s, z0);
     if (z0 <= k.s && k.s <= z1) vt = Math.min(vt, lim);
-    else if (0 < dz && dz < 40) vt = Math.min(vt, Math.sqrt(lim * lim + 2 * 6.0 * dz));
+    else if (0 < dz && dz < 60) vt = Math.min(vt, Math.sqrt(lim * lim + 2 * 6.0 * dz));
     let stopAt = null;
     for (const lt of tr.lights) {
       const d = aheadOf(tr, k.s, lt.s) - 1.5;
@@ -308,6 +321,7 @@ class Driver {
     }
     for (const o of game.karts) {
       const gap = o.progress - k.progress;
+      if (this.lean && game.race_t < LAUNCH_T) break;    // no manners off the line
       if (o !== k && 0 < gap && gap < 12 && Math.abs(o.lateral - k.lateral) < 1.8)
         vt = Math.min(vt, o.speed + (gap - 4) * 0.8);
     }
@@ -459,6 +473,22 @@ const LINES = [
   ['spon_4', 'JADE', 'VOLTCO! Powering The Spark, and powering your home.'],
   ['spon_5', 'REX', "You're listening to Night Speedway, live on Redline Radio. Turn it up!"],
   ['spon_6', 'JADE', 'Hungry? Nitro Nuts! The official crunch of Night Speedway!'],
+  ['bio_you_1', 'JADE', "Let's talk about Lucky Seven. Learned to drive on a delivery route, and saved two years of tips to buy that first race car!"],
+  ['bio_you_2', 'REX', "Fun fact on Lucky Seven: Grandma picked the number! She's in row four tonight, and she brought the whole family!"],
+  ['bio_you_3', 'JADE', 'Quick stats on Lucky Seven. Six starts, two podiums, and still chasing that very first win.'],
+  ['bio_you_4', 'REX', "Lucky Seven's little sister is the crew chief. She's nineteen, and nobody argues with her!"],
+  ['bio_volt_1', 'JADE', 'The Spark is Tess Okoro, twenty-nine, an electrical engineer who wired her very first kart in the family garage.'],
+  ['bio_volt_2', 'REX', 'The Spark by the numbers: forty-one starts, eleven wins, nine pole positions. That is serious pace!'],
+  ['bio_volt_3', 'JADE', "Tess Okoro's twin boys are watching from the pit wall tonight, way past their bedtime!"],
+  ['bio_volt_4', 'REX', "The Spark's dad raced here thirty years ago, and she still carries his old wrench in the car for luck!"],
+  ['bio_fern_1', 'REX', 'The Green Machine is Big Walt Dugan, forty-four, a third-generation farmer who learned to slide on a tractor!'],
+  ['bio_fern_2', 'JADE', "Quick stats on the Green Machine: ninety-eight starts, nineteen wins, and last season's trophy from this very track."],
+  ['bio_fern_3', 'REX', "Walt's wife, Rosie, runs the pit crew, and their three daughters painted that car themselves!"],
+  ['bio_fern_4', 'JADE', 'The Green Machine never misses Sunday dinner. Win or lose, Walt says, the whole family eats together.'],
+  ['lid_1', 'REX', '[excited] Hold on! Lucky Seven just flipped open the gear knob! What is under there?'],
+  ['lid_2', 'JADE', '[gasps] Is that a secret button on the gear stick? Oh, somebody is about to press that!'],
+  ['launch_1', 'REX', '[shouting] Wheels spinning, doors banging! They are all over each other off the line!'],
+  ['launch_2', 'JADE', '[excited] Oh, contact on the launch! They are trading paint already!'],
   ['color_1', 'JADE', 'The Spark has been quick all week in practice. Really smooth on the brakes.'],
   ['color_2', 'REX', 'The Green Machine loves this track. Fifty-six won here last season!'],
   ['color_3', 'JADE', 'Lucky Seven is the rookie tonight, but the fans have already adopted this one!'],
@@ -509,6 +539,7 @@ class AudioSys {
       const sub = c.createGain(); sub.gain.value = 0.7; sub.connect(this.engIn); this.subSrc = this.loop(b, sub, 0.5); this.rivSrc = this.loop(b, this.rivG, 1.47); } });
     load('crowd', 'crowd.wav').then(b => { if (b) this.loop(b, this.crowdG, 1); });
     load('screech', 'screech.mp3').then(b => { if (b) this.buf.squeal = this.squeal(b); }); load('crash', 'crash.mp3'); load('passby', 'passby.mp3');
+    load('burnout', 'burnout.mp3'); load('bang', 'bang.mp3');
     // voices: the scripted ones first, then the rest in the background
     const first = ['intro_1', 'intro_2', 'grid_1'];
     Promise.all(first.map(k => this.loadVO(k))).then(async () => {
@@ -586,7 +617,7 @@ class AudioSys {
     if (!this.ok) return;
     if (!running) { this.set(this.engG, 0); return; }
     const lv = +boosting || 0;            // turbo level 0..3
-    const rpm = Math.min(1, speed / (30 + 6 * lv)) * 0.85 + throttle * 0.12 + 0.05 * lv;
+    const rpm = Math.min(1, speed / (36 + 9 * lv)) * 0.85 + throttle * 0.12 + 0.05 * lv;
     if (this.engSrc) this.engSrc.playbackRate.setTargetAtTime(0.55 + rpm * 1.45, this.ctx.currentTime, 0.06);
     if (this.subSrc) this.subSrc.playbackRate.setTargetAtTime((0.55 + rpm * 1.45) / 2, this.ctx.currentTime, 0.06);
     this.set(this.engG, 0.6 * (0.35 + 0.35 * throttle + 0.1 * lv));
@@ -598,15 +629,15 @@ class AudioSys {
     this.set(this.rivG, 0.6 * v, 0.1);
   }
   crowd(level) { if (this.ok) this.set(this.crowdG, clamp(level, 0.08, 1.0) * 0.8, 0.2); }
-  oneShot(name, vol) {
+  oneShot(name, vol, rate = 1) {
     const b = this.buf[name]; if (!b) return null;
-    const s = this.ctx.createBufferSource(); s.buffer = b;
+    const s = this.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
     const g = this.ctx.createGain(); g.gain.value = vol; s.connect(g); g.connect(this.fxG); s.start(); return s;
   }
-  play(name) {
+  play(name, rate = 1) {
     if (!this.ok) return;
     if (name === 'pops' && !this.buf.pops) this.pops();
-    this.oneShot(name, name === 'passby' ? 0.7 : 1.0);
+    this.oneShot(name, name === 'passby' ? 0.7 : 1.0, rate);
   }
   stop_all() {
     if (!this.ok) return;
@@ -632,7 +663,7 @@ class AudioSys {
   beep(name) {
     if (!this.ok) return;
     const c = this.ctx, t0 = c.currentTime + 0.01;
-    const seqs = { beep: [[660, 0.15]], go: [[990, 0.4]], pickup: [[880, 0.06], [1320, 0.1]],
+    const seqs = { lid: [[1500, 0.04], [620, 0.05]], beep: [[660, 0.15]], go: [[990, 0.4]], pickup: [[880, 0.06], [1320, 0.1]],
       turbo2: [[740, 0.07], [988, 0.07], [1245, 0.14]], turbo3: [[880, 0.06], [1175, 0.06], [1480, 0.06], [1975, 0.22]],
       lap: [[660, 0.1], [880, 0.1], [1100, 0.2]], penalty: [[180, 0.35]], park: [[523, 0.12], [659, 0.12], [784, 0.12], [1047, 0.3]] };
     if (name === 'crash') {
@@ -654,8 +685,9 @@ class AudioSys {
 // ---------------------------------------------------------------- commentary.py
 const PRIORITY = { win: 9, lose: 9, start: 9, ped: 8, redlight: 8, lead: 7, final: 7, yield: 7, speed: 6, crash: 6,
   overtake: 5, passed_volt: 5, passed_fern: 5, parked: 6, park: 4, lap2: 4, intro: 3, grid: 3, stopped: 3, close: 2,
-  boost: 2, hyper: 4, drift: 2, spon: 0, color: 0 };
-const COOLDOWN = { hyper: 30, boost: 25, drift: 20, close: 40, crash: 8, speed: 12, overtake: 3, stopped: 90, passed_volt: 6,
+  boost: 2, hyper: 4, drift: 2, spon: 0, color: 0, bio_you: 0, bio_volt: 0, bio_fern: 0, lid: 3, launch: 7 };
+const BIO_ORDER = ['bio_volt', 'bio_fern', 'bio_you'];
+const COOLDOWN = { lid: 45, hyper: 30, boost: 25, drift: 20, close: 40, crash: 8, speed: 12, overtake: 3, stopped: 90, passed_volt: 6,
   passed_fern: 6, lead: 10 };
 const groupOf = (key) => key.slice(0, key.lastIndexOf('_'));
 
@@ -667,9 +699,9 @@ class Commentary {
       (this.groups[g] = this.groups[g] || []).push(key);
       this.text[key] = [who, text.replace(/\[[^\]]*\]\s*/g, '')];
     }
-    this.bags = {}; this.queue = []; this.current = null; this.last_said = {}; this.quiet_since = 0; this.next_filler = 9; this.enabled = true;
+    this.bags = {}; this.queue = []; this.current = null; this.last_said = {}; this.quiet_since = 0; this.next_filler = 5; this.filler_n = 0; this.enabled = true;
   }
-  reset() { this.queue = []; this.current = null; this.last_said = {}; this.next_filler = 9; this.audio.stopVO(); }
+  reset() { this.queue = []; this.current = null; this.last_said = {}; this.next_filler = 5; this.audio.stopVO(); }
   _pick(group) {
     let bag = this.bags[group];
     if (!bag || !bag.length) {
@@ -708,8 +740,10 @@ class Commentary {
       this.current = [key, pri, t + dur + 0.35];
     }
     if (this.current === null && racing && t - this.quiet_since > this.next_filler) {
-      this.say(['spon', 'spon', 'color'][Math.floor(Math.random() * 3)], t, true);
-      this.next_filler = 7 + Math.random() * 6;
+      // quiet stretch: every other filler is a driver profile, taking the three drivers in turn
+      const n = this.filler_n++;
+      this.say(n % 2 === 0 ? BIO_ORDER[(n / 2) % 3] : Math.random() < 0.6 ? 'spon' : 'color', t, true);
+      this.next_filler = 3.5 + Math.random() * 3.5;
     }
     this.audio.setDuck(this.current ? 0.35 : 1.0);
   }
@@ -720,13 +754,17 @@ class Commentary {
 // ---------------------------------------------------------------- main.py Game (simulation side)
 const NAMES = [['YOU', 'car_7'], ['VOLT', 'car_31'], ['FERN', 'car_56']];
 const NICK = { YOU: ['LUCKY SEVEN', '#7', [255, 150, 40]], VOLT: ['THE SPARK', '#31', [90, 170, 255]], FERN: ['GREEN MACHINE', '#56', [130, 240, 90]] };
+const BIO = {
+  YOU: ['The rookie', '6 starts \u00b7 2 podiums', 'Crew chief: little sister', 'Grandma is in row 4'],
+  VOLT: ['Tess Okoro, 29', '41 starts \u00b7 11 wins \u00b7 9 poles', 'Electrical engineer', 'Mom of twin boys'],
+  FERN: ['Big Walt Dugan, 44', '98 starts \u00b7 19 wins', '3rd-generation farmer', 'Wife Rosie + 3 daughters'] };
 const GLOW = { car_7: [255, 110, 0], car_31: [30, 120, 255], car_56: [110, 255, 40] };
 const rgb = (c, a) => a === undefined ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 const SKID_MAX = 1400;
 const SMOKE = [206, 210, 218];        // tyre-smoke particle colour (drawn as soft growing puffs)
 const CUT_LEN = 2.6, CUT_GAP = 9.0;   // grandstand cutaway: seconds on screen, minimum gap between in-race ones
 // tyres sliding: the same test drives the squeal, the marks and the smoke
-const sliding = (k) => k.speed > 5 && (k.drifting || (k.ctl.brake > 0.5 && k.speed > 8));
+const sliding = (k) => k.spin || k.speed > 5 && (k.drifting || (k.ctl.brake > 0.5 && k.speed > 8));
 
 const input = { keys: new Set(), touch: {}, gp: null };
 
@@ -758,7 +796,7 @@ class Game {
     this.t = 0; this.race_t = 0;
     this.karts = [];
     NAMES.forEach(([name, spr], i) => {
-      const s = tr.length - 7 - i * 6;
+      const s = tr.length - 7 - [0, 0.6, 6.5][i];         // front row side by side
       const lat = i % 2 === 0 ? -LANE : LANE;
       const [x, y] = tr.at(s, lat);
       const k = new Kart(name, spr, x, y, tr.heading(s));
@@ -768,9 +806,10 @@ class Game {
       this.karts.push(k);
     });
     this.player = this.karts[0];
-    this.drivers = { [this.karts[1].name]: new Driver(20.5), [this.karts[2].name]: new Driver(19.5) };
+    this.drivers = { [this.karts[1].name]: new Driver(27.5, LANE), [this.karts[2].name]: new Driver(26.0) };
+    for (const n in this.drivers) this.drivers[n].lean = true;
     this.karts[1].skill = 1.0; this.karts[2].skill = 0.97;
-    this.autopilot = new Driver(19.0);
+    this.autopilot = new Driver(25.5);
     this.auto_on = false; this.enter_since = null;
     this.peds = [new Pedestrian(1, 2.0), new Pedestrian(-1, 6.0)];
     this.pickups = tr.pickups_s.map(([s, lat]) => ({ s, lat, respawn: 0 }));
@@ -781,6 +820,8 @@ class Game {
     this.flag = null; this.confetti = []; this.fireworks = [];
     this.skidN = 0; this.skidHead = 0;
     this.cut = null; this.cut_next = 0; this.pops_next = 0; this.prev_throttle = 0;
+    this.bangs = [0.6, 1.1, 1.7]; this.lap_done = 0;
+    this.lid = { open: false, a: 0, armed: false, prev: false, used: 0, hinted: false };
   }
   crossing_busy() { return this.peds.some(p => p.on_road()); }
   flash(text, colour = [255, 255, 255], dur = 1.6) { this.flashes.push([this.t + dur, text, colour]); }
@@ -811,15 +852,17 @@ class Game {
     this.steer_key += clamp(tgt - this.steer_key, -rate * dt, rate * dt);
     const c = Controls({ throttle: (K.has('KeyW') || K.has('ArrowUp') || T.gas) ? 1 : 0,
       brake: (K.has('KeyS') || K.has('ArrowDown') || T.brake) ? 1 : 0, steer: this.steer_key,
-      handbrake: !!(K.has('Space') || T.drift), boost: !!(K.has('ShiftLeft') || K.has('ShiftRight') || T.boost) });
+      handbrake: !!(K.has('Space') || T.drift), boost: !!(K.has('ShiftLeft') || K.has('ShiftRight') || T.boost), reverse: !!(K.has('KeyX') || T.reverse) });
     const g = input.gp;
     let gpSteer = 0;
     if (g) {
       if (Math.abs(g.ax) > 0.12) { c.steer = g.ax; gpSteer = g.ax; }
       if (g.rt > 0.05) c.throttle = Math.max(c.throttle, g.rt);
       if (g.lt > 0.05) c.brake = Math.max(c.brake, g.lt);
-      c.handbrake = c.handbrake || g.a; c.boost = c.boost || g.b;
+      c.handbrake = c.handbrake || g.a; c.boost = c.boost || g.b; c.reverse = c.reverse || g.x;
     }
+    c.boost = this._lid(c.boost);
+    if (c.reverse) { c.throttle = 0; c.brake = this.player.v_long > 0.5 ? 1 : 0; }      // stops first, then backs up
     const enter = K.has('Enter') || K.has('NumpadEnter');
     if (enter) {
       this.enter_since = this.enter_since || this.t;
@@ -827,11 +870,47 @@ class Game {
         this.auto_on = true; this.flash('AUTOPILOT ON', [80, 220, 255]);
       }
     } else this.enter_since = null;
-    if (this.auto_on && (c.brake || Math.abs(tgt) || Math.abs(gpSteer) > 0.5 || c.handbrake)) {
+    if (this.auto_on && (c.brake || c.reverse || Math.abs(tgt) || Math.abs(gpSteer) > 0.5 || c.handbrake)) {
       this.auto_on = false; this.flash('YOU HAVE CONTROL', [255, 200, 60]);
     }
     if (this.auto_on) { const ac = this.autopilot.control(this.player, this); ac.boost = c.boost; return ac; }
     return c;
+  }
+  // the boost button hides under the cap of the gear knob: the first press flips the cap open, the next ones fire it
+  _lid(want) {
+    const L = this.lid;
+    if (want && !L.prev && !L.open) {
+      L.open = true; L.armed = false; this.audio.beep('lid'); this.comm.say('lid', this.t);
+    }
+    if (L.open && !want) L.armed = true;
+    if (want) L.used = this.t; else if (L.open && this.t - L.used > 7) { L.open = false; this.audio.beep('lid'); }
+    L.prev = want;
+    L.a = clamp(L.a + (L.open ? 1 : -1) * this.dt / 0.18, 0, 1);
+    return want && L.open && L.armed && L.a >= 1;
+  }
+  gear() {
+    const p = this.player, v = kmh(p.v_long);
+    if (p.ctl.reverse || v < -1) return 'R';
+    if (v < 2) return 'N';
+    return String(1 + [28, 52, 80, 112, 150].filter(x => v > x).length);
+  }
+  // cars trading paint off the line: a slam, sparks and a shove between the two closest cars
+  _bang() {
+    this.bangs.shift();
+    let best = null;
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+      const a = this.karts[i], b = this.karts[j], d = hypot(a.x - b.x, a.y - b.y);
+      if (!best || d < best[2]) best = [a, b, d];
+    }
+    const [a, b, d] = best;
+    this.audio.play('bang', 0.85 + Math.random() * 0.35);
+    this.shake = Math.max(this.shake, 0.45);
+    if (d < 5) {
+      const nx = (b.x - a.x) / d, ny = (b.y - a.y) / d;
+      a.vx -= nx * 1.2; a.vy -= ny * 1.2; b.vx += nx * 1.2; b.vy += ny * 1.2;
+      this._sparks((a.x + b.x) / 2, (a.y + b.y) / 2, 16);
+    }
+    if (this.bangs.length === 1) this.comm.say('launch', this.t, true);
   }
   toggleAuto() {
     if (this.state !== 'race') return;
@@ -851,13 +930,14 @@ class Game {
       this.audio.engine(0, 0.25 + 0.2 * Math.abs(Math.sin(this.t * 5)), false, true);
       this.audio.rivals([6, 12]);
       if (this.countdown <= 0) {
-        this.state = 'race'; this.audio.beep('go'); this.flash('GO!', [80, 255, 120], 1.0);
+        this.state = 'race'; this.audio.beep('go'); this.audio.play('burnout'); this.flash('GO!', [80, 255, 120], 1.0);
         this.comm.say('start', this.t, true); this.flag = ['green', this.t + 3.0]; this.excite = 1.0;
       }
       return;
     }
     if (this.state !== 'race' && this.state !== 'park') return;
     this.race_t += dt;
+    if (this.bangs.length && this.race_t >= this.bangs[0]) this._bang();
     for (const p of this.peds) this._update_ped(p, dt);
     for (const k of this.karts) {
       const prevProg = k.progress;
@@ -869,6 +949,7 @@ class Game {
         }
       } else if (k.finished_at !== null) k.ctl = Controls({ brake: 1.0, steer: 0 });
       else k.ctl = this.drivers[k.name].control(k, this);
+      k.spin = this.race_t < LAUNCH_T && k.ctl.throttle > 0.5;
       k.step(dt);
       k.update_track(tr);
       this._collide_static(k);
@@ -889,7 +970,8 @@ class Game {
         }
       } else if (k === this.player && k.finished_at === null) {
         const lapNow = Math.floor(k.progress / tr.length), lapPrev = Math.floor(prevProg / tr.length);
-        if (lapNow > lapPrev && lapNow >= 1) {
+        if (lapNow > lapPrev && lapNow > this.lap_done) {          // (backing over the line doesn't count twice)
+          this.lap_done = lapNow;
           this.lap_times.push(this.race_t - this.lap_start);
           this.lap_start = this.race_t;
           this.audio.beep('lap');
@@ -949,7 +1031,7 @@ class Game {
     this.audio.crowd(0.12 + 0.5 * this.excite + Math.max(0, 0.4 * (1 - near / 40)));
     this.audio.engine(p.speed, p.ctl.throttle, p.turbo, true);
     this.audio.rivals(this.karts.slice(1).map(k => hypot(k.x - p.x, k.y - p.y)));
-    this.audio.skid(sliding(p));
+    this.audio.skid(sliding(p) && !p.spin);
     if (this.prev_throttle > 0.5 && p.ctl.throttle < 0.1 && p.speed > 14 && this.t > this.pops_next) {
       this.pops_next = this.t + 2.5; this.audio.play('pops');
       const bx = p.x - Math.cos(p.heading) * 2, by = p.y - Math.sin(p.heading) * 2, u = () => Math.random() * 4 - 2;
@@ -1004,7 +1086,7 @@ class Game {
       }
       return;
     }
-    p.lat += p.dir * 1.5 * dt;
+    p.lat += p.dir * 1.9 * dt;
     p.phase += dt * 7;
     if (Math.abs(p.lat) >= ROAD_HALF + 1.5) {
       p.lat = Math.sign(p.lat) * (ROAD_HALF + 1.5);
@@ -1091,7 +1173,8 @@ class Game {
         if (hypot(k.x - x, k.y - y) < RADIUS + 0.7) {
           k.boost = Math.min(100, k.boost + 35);
           pk.respawn = this.t + 8;
-          if (k === this.player) { this.audio.beep('pickup'); this.flash('+BOOST', [80, 230, 255], 0.8); }
+          if (k === this.player) { this.audio.beep('pickup'); this.flash('+BOOST', [80, 230, 255], 0.8);
+            if (!this.lid.open && !this.lid.hinted) { this.lid.hinted = true; this.flash('The gear knob is glowing...', [255, 90, 80], 2.6); } }
           break;
         }
       }
@@ -1119,7 +1202,7 @@ class Game {
     const order = this.karts.slice().sort((a, b) => ((a.finished_at === null) - (b.finished_at === null))
       || ((a.finished_at || 0) - (b.finished_at || 0)) || (b.progress - a.progress));
     const rivals = this.karts.slice(1).filter(k => k.finished_at !== null).map(k => k.finished_at);
-    for (const k of this.karts.slice(1)) if (k.finished_at === null) rivals.push(this.race_t + (LAPS * this.track.length - k.progress) / 18.0);
+    for (const k of this.karts.slice(1)) if (k.finished_at === null) rivals.push(this.race_t + (LAPS * this.track.length - k.progress) / 23.0);
     const bestRival = Math.min(...rivals);
     const medal = total < bestRival ? 'GOLD' : total < Math.max(...rivals) ? 'SILVER' : 'BRONZE';
     const newBest = this.best === null || total < this.best;
@@ -1146,6 +1229,11 @@ class Game {
         this.particles.push([k.x - ch * 1.25 + sh * side, k.y - sh * 1.25 - ch * side,
           k.vx * 0.12 + uniform(-0.8, 0.8), k.vy * 0.12 + uniform(-0.8, 0.8), this.t + 0.8, SMOKE, 0.8]);
       }
+    }
+    if (k.spin && rand() < 0.7) {                      // burnout: thick smoke boiling up around the rear wheels
+      const ch = Math.cos(k.heading), sh = Math.sin(k.heading), side = Math.random() < 0.5 ? 1.1 : -1.1;
+      this.particles.push([k.x - ch * 0.9 + sh * side, k.y - sh * 0.9 - ch * side, k.vx * 0.75 + sh * side * 1.6 + uniform(-0.6, 0.6),
+        k.vy * 0.75 - ch * side * 1.6 + uniform(-0.6, 0.6), this.t + 1.1, SMOKE, 1.1]);
     }
     if (k.boosting && rand() < 0.8) {
       const bx = k.x - Math.cos(k.heading) * 1.2, by = k.y - Math.sin(k.heading) * 1.2;
@@ -1208,8 +1296,8 @@ class Game {
   }
 }
 
-function loadBest() { try { const v = JSON.parse(localStorage.getItem('glgp_best')); return typeof v === 'number' ? v : null; } catch (e) { return null; } }
-function saveBest(v) { if (AUTOTEST || FROZEN_MODE) return; try { localStorage.setItem('glgp_best', JSON.stringify(v)); } catch (e) {} }
+function loadBest() { try { const v = JSON.parse(localStorage.getItem('glgp_best_v2')); return typeof v === 'number' ? v : null; } catch (e) { return null; } }
+function saveBest(v) { if (AUTOTEST || FROZEN_MODE) return; try { localStorage.setItem('glgp_best_v2', JSON.stringify(v)); } catch (e) {} }
 
 // ================================================================ rendering: geometric 3D chase view
 const cv = document.getElementById('c');
@@ -1562,7 +1650,7 @@ function drawGround(g) {
   if (nearS(1)) {
     for (const col of [0, 1]) {
       ctx.fillStyle = col ? '#141414' : '#c8c8cc'; ctx.beginPath();
-      for (let row = 0; row < 2; row++) for (let k = 0; k < 10; k++) if (((k + row) % 2) === col) {
+      for (let row = 0; row < 2; row++) for (let k = 0; k < 2 * ROAD_HALF; k++) if (((k + row) % 2) === col) {
         const lat = -ROAD_HALF + k;
         const a = tr.at(row, lat), b = tr.at(row, lat + 1), c = tr.at(row + 1, lat + 1), d = tr.at(row + 1, lat);
         cpush(a[0], a[1], 0); cpush(b[0], b[1], 0); cpush(c[0], c[1], 0); cpush(d[0], d[1], 0); cflush();
@@ -1572,7 +1660,7 @@ function drawGround(g) {
   }
   ctx.fillStyle = '#c3c5cc'; ctx.beginPath();
   for (const lt of tr.lights) if (nearS(lt.s)) fquad(tr, lt.s - 0.4, lt.s + 0.4, 0, -ROAD_HALF + 0.5);
-  if (nearS(tr.crossing)) for (let k = -4; k <= 4; k++) fquad(tr, tr.crossing - 1.8, tr.crossing + 1.8, k * 1.1 - 0.35, k * 1.1 + 0.35);
+  if (nearS(tr.crossing)) for (let k = -5; k <= 5; k++) fquad(tr, tr.crossing - 1.8, tr.crossing + 1.8, k * 1.1 - 0.35, k * 1.1 + 0.35);
   // parking bay outline
   if (nearS(bs)) {
     const li = -ROAD_HALF - 0.4, lo = -ROAD_HALF - 3.2;
@@ -1876,6 +1964,7 @@ function drawCarBody(img, x, y, hd, len, wid, z, k) {
     const o2 = Math.sign(b) * 0.3;
     if (poly3([[lx, ly, 0.64], [lx - fx * 0.12, ly - fy * 0.12, 0.64], [lx - fx * 0.5 + rx * o2, ly - fy * 0.5 + ry * o2, 0.64], [lx - fx * 0.34 + rx * o2, ly - fy * 0.34 + ry * o2, 0.64]])) ctx.fill();
   }
+  if (k.v_long < -0.3) for (const b of [-wid * 0.2, wid * 0.2]) glowAt(glowTex([255, 255, 255]), x - fx * len * 0.5 + rx * b, y - fy * len * 0.5 + ry * b, 0.5, 0.45, 1);
   if (k.boosting) {
     const lvl = k.turbo, bx = x - fx * len * 0.48, by = y - fy * len * 0.48;
     const outer = [[255, 120, 0], [255, 120, 0], [40, 140, 255], [170, 60, 255]][lvl];
@@ -2017,7 +2106,9 @@ function drawHUD(g) {
     ctx.fillStyle = 'rgb(80,220,255)'; ctx.fillRect(W / 2 - 70, y + 4, 140 * frac, 7);
   }
   if (g.state === 'park') center(`PARK IN THE BAY  ${Math.max(0, g.park_left).toFixed(1).padStart(4)}s`, F_MID, [120, 255, 140], y + 24);
-  let fy = Math.trunc(H * 0.30);
+  if (g.cut && g.t < g.cut[1] && !g.cutFull() && (g.state === 'race' || g.state === 'park')) drawInset(g);
+  else if (g.state === 'race') drawBioCard(g);
+  let fy = Math.trunc(H * 0.315);
   for (const [, t, col] of g.flashes.slice(-3)) { center(t, F_MID, col, fy); fy += 34; }
   // position tower with driver nicknames
   const ty = HZ + 6;
@@ -2067,10 +2158,10 @@ function drawHUD(g) {
   }
 }
 
-const TITLE_ROWS_KEYS = [['W / Up', 'throttle'], ['S / Down', 'brake / reverse'], ['A D / arrows', 'steer'], ['Space', 'handbrake drift'],
-  ['Shift', 'boost - hold for turbo 1-2-3'], ['hold Enter', 'autopilot'], ['M / C', 'music / commentary']];
-const TITLE_ROWS_TOUCH = [['GAS', 'throttle'], ['BRK', 'brake / reverse'], ['\u25C0 \u25B6 pads', 'steer'], ['DRIFT', 'handbrake drift'],
-  ['BOOST', 'hold for turbo 1-2-3'], ['AUTO', 'autopilot on / off'], ['\u266A / VO', 'music / commentary']];
+const TITLE_ROWS_KEYS = [['W / Up', 'throttle'], ['S / Down', 'brake'], ['X', 'reverse'], ['A D / arrows', 'steer'], ['Space', 'handbrake drift'],
+  ['Shift', 'flip the gear knob, then hold it'], ['hold Enter', 'autopilot'], ['M / C', 'music / commentary']];
+const TITLE_ROWS_TOUCH = [['GAS', 'throttle'], ['BRK / REV', 'brake / reverse'], ['\u25C0 \u25B6 pads', 'steer'], ['DRIFT', 'handbrake drift'],
+  ['Gear knob', 'flip the cap, then hold'], ['AUTO', 'autopilot on / off'], ['\u266A / VO', 'music / commentary']];
 const TITLE_RULES = [['Red light', '+5s'], ['Speeding in 30 zone', '+1s/s'], ['Not yielding at zebra', '+3s'], ['Hitting someone', '+10s'],
   ['Stopped car', 'pass on the left'], ['Park after lap 3', '-5s']];
 function drawTitle(g) {
@@ -2082,10 +2173,10 @@ function drawTitle(g) {
   center('NIGHT SPEEDWAY', F_MID, [255, 210, 80], 148);
   center('Race hard. The road rules still count.', F_TINY, '#fff', 182);
   panel(14, 214, W - 28, 306, 175);
-  let y = 226;
+  let y = 224;
   for (const row of (touchMode ? TITLE_ROWS_TOUCH : TITLE_ROWS_KEYS).concat([null], TITLE_RULES)) {
     if (!row) { ctx.strokeStyle = 'rgb(90,90,100)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(30, y + 6.5); ctx.lineTo(W - 30, y + 6.5); ctx.stroke(); y += 14; continue; }
-    text(row[0], 28, y, F_TINY, [255, 220, 120]); text(row[1], W - 28, y, F_TINY, [235, 235, 235], 'right'); y += 21;
+    text(row[0], 28, y, F_TINY, [255, 220, 120]); text(row[1], W - 28, y, F_TINY, [235, 235, 235], 'right'); y += 20;
   }
   if (g.best !== null) center(`Best total: ${g.best.toFixed(2)}s`, F_SMALL, [255, 220, 90], 528);
   if (Math.trunc(g.t * 2) % 2 === 0) center(g.unlocked ? 'Tap or press Enter to race' : 'Tap or press Enter to start', F_MID, '#fff', 566);
@@ -2110,7 +2201,8 @@ let touchMode = Q.get('touch') === '1' || (window.matchMedia && matchMedia('(poi
 const HOLD = [   // touch-only hold pads (kept clear of the car, the numbers and the subtitle box)
   { id: 'left', x: 4, y: 420, w: 62, h: 88, label: '\u25C0' }, { id: 'right', x: 70, y: 420, w: 62, h: 88, label: '\u25B6' },
   { id: 'brake', x: 250, y: 452, w: 60, h: 56, label: 'BRK' }, { id: 'gas', x: 314, y: 400, w: 62, h: 108, label: 'GAS' },
-  { id: 'drift', x: 250, y: 396, w: 60, h: 50, label: 'DRIFT' }, { id: 'boost', x: 314, y: 344, w: 62, h: 50, label: 'BOOST' },
+  { id: 'drift', x: 250, y: 396, w: 60, h: 50, label: 'DRIFT' }, { id: 'boost', x: 308, y: 330, w: 68, h: 68, label: '' },      // drawn as the gear knob
+  { id: 'reverse', x: 258, y: 356, w: 46, h: 34, label: 'REV' },
 ];
 function tapButtons(g) {
   const b = [];
@@ -2145,7 +2237,57 @@ function drawControls(g) {
     if (b.id === 'vo' && !g.comm.enabled) { drawButton(b, false); ctx.strokeStyle = 'rgba(255,90,90,.9)'; ctx.beginPath(); ctx.moveTo(b.x + 6, b.y + b.h - 6); ctx.lineTo(b.x + b.w - 6, b.y + 6); ctx.stroke(); continue; }
     drawButton(b, on && (b.id === 'auto'), ['again', 'title', 'resume', 'reset', 'quit'].includes(b.id));
   }
-  if (touchMode && ['race', 'park', 'countdown'].includes(g.state)) for (const b of HOLD) drawButton(b, !!input.touch[b.id]);
+  if (touchMode && ['race', 'park', 'countdown'].includes(g.state)) for (const b of HOLD) if (b.id !== 'boost') drawButton(b, !!input.touch[b.id]);
+  if (['race', 'park', 'countdown'].includes(g.state)) drawShifter(g);
+}
+
+// gear lever: the knob shows the gear; its cap hinges open on the red boost button
+function drawShifter(g) {
+  const p = g.player, L = g.lid, cx = 342, cy = 364, r = 24, ready = p.boost > 5, pulse = 0.5 + 0.5 * Math.sin(g.t * 5);
+  let gr = ctx.createLinearGradient(cx - 8, 0, cx + 8, 0);
+  gr.addColorStop(0, '#3c3f48'); gr.addColorStop(0.4, '#f2f4f8'); gr.addColorStop(1, '#50535e');
+  ctx.fillStyle = '#0b0c11'; ctx.beginPath(); ctx.ellipse(cx, 397, 20, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(cx - 5, cy + 14); ctx.lineTo(cx + 5, cy + 14); ctx.lineTo(cx + 8, 397); ctx.lineTo(cx - 8, 397); ctx.closePath(); ctx.fill();
+  if (ready && !L.open) {                         // light leaking out around the closed cap
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.55 * pulse;
+    ctx.drawImage(glowTex([255, 50, 30]), cx - r * 1.7, cy - r * 1.7, r * 3.4, r * 3.4); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  const ball = (y, ry, top, edge) => { const q = ctx.createRadialGradient(cx - 8, y - ry * 0.4, 2, cx, y, r); q.addColorStop(0, top); q.addColorStop(1, edge);
+    ctx.fillStyle = q; ctx.beginPath(); ctx.ellipse(cx, y, r, Math.max(1.5, ry), 0, 0, 7); ctx.fill(); };
+  ball(cy, r, '#4a4d58', '#101117');
+  ctx.strokeStyle = '#c8202c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, 7); ctx.stroke();
+  if (L.a > 0) {                                  // the hidden button in its hazard-striped well
+    ctx.fillStyle = '#08080b'; ctx.beginPath(); ctx.arc(cx, cy, r - 3, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#f5c400'; ctx.lineWidth = 4; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(cx, cy, r - 5, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    const col = p.turbo ? TURBO_COL[p.turbo] : ready ? [235, 25, 30] : [90, 30, 32], rb = p.boosting ? 12 : 14;
+    if (ready) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = p.boosting ? 1 : 0.4 + 0.4 * pulse; const q = p.boosting ? 40 : 28;
+      ctx.drawImage(glowTex(col), cx - q, cy - q, 2 * q, 2 * q); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    ctx.fillStyle = '#3a0508'; ctx.beginPath(); ctx.arc(cx, cy + 2, 14.5, 0, 7); ctx.fill();
+    ctx.fillStyle = rgb(col); ctx.beginPath(); ctx.arc(cx, cy + (p.boosting ? 2 : 0), rb, 0, 7); ctx.fill();
+    ctx.font = 'bold 9px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+    ctx.fillText(ready ? 'HOLD' : 'EMPTY', cx, cy + (p.boosting ? 2.5 : 0.5), 22);
+  }
+  const c = Math.cos(L.a * 2.2), ly = cy - r + r * c;        // the cap swings up about a hinge at the top of the knob
+  if (c > 0) {
+    ball(ly, r * c, '#6a6e7c', '#171920');
+    ctx.save(); ctx.translate(cx, ly); ctx.scale(1, c);
+    ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, r - 5, 0, 7); ctx.stroke();
+    ctx.font = 'bold 22px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(g.gear(), 0, 1); ctx.restore();
+  } else { ball(ly, -r * c, '#7d828f', '#3a3d47'); ctx.strokeStyle = '#c8202c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(cx, ly, r - 1, Math.max(1, -r * c - 1), 0, 0, 7); ctx.stroke(); }
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+}
+
+// broadcast card with the driver's numbers while the booth tells their story
+function drawBioCard(g) {
+  const key = g.comm.current && g.comm.current[0];
+  if (!key || !key.startsWith('bio_')) return;
+  const name = key.split('_')[1].toUpperCase(), [nick, num, col] = NICK[name], rows = BIO[name];
+  const x = 4, y = HZ + 86, w = 178, h = 94, k = g.karts.find(q => q.name === name);
+  panel(x, y, w, h, 215);
+  ctx.fillStyle = rgb(col.map(v => v * 0.6)); ctx.fillRect(x, y, w, 20); ctx.fillStyle = rgb(col); ctx.fillRect(x, y, 4, h);
+  text(num + ' ' + nick, x + 10, y + 2, 'bold 13px ' + SANS, '#fff');
+  if (IMG[k.sprite]) ctx.drawImage(IMG[k.sprite], x + w - 46, y + 21, 42, 19);
+  rows.forEach((s, i) => text(s, x + 10, y + 25 + i * 17, (i ? '' : 'bold ') + '12px ' + SANS, i ? [215, 220, 232] : '#fff'));
 }
 
 // ---------------------------------------------------------------- grandstand cutaways
@@ -2171,7 +2313,7 @@ function drawCrowdShot(x, y, w, h, t) {
 // picture-in-picture under the position tower, clear of the road ahead; slides in from the left
 function drawInset(g) {
   const [t0, t1] = g.cut, sl = clamp(Math.min((g.t - t0) / 0.18, (t1 - g.t) / 0.18), 0, 1);
-  const x = 4 - 160 * (1 - sl), y = HZ + 60, w = 150, h = 85;
+  const x = 4 - 160 * (1 - sl), y = HZ + 86, w = 150, h = 85;
   if (!IMG.cheer_wide) return;
   drawCrowdShot(x, y, w, h, g.t - t0);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
@@ -2217,7 +2359,7 @@ function render(g, dtf) {
     ctx.globalAlpha = 1;
   }
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  if (p.boosting || p.speed > 24) {
+  if (p.boosting || p.speed > 26) {
     ctx.strokeStyle = 'rgb(200,230,255)'; ctx.lineWidth = 1; ctx.beginPath();
     for (let i = 0; i < [4, 10, 16, 24][p.turbo]; i++) {
       const x = Math.random() < 0.5 ? Math.random() * 30 : W - 30 + Math.random() * 30, y = 60 + Math.random() * (H - 160);
@@ -2231,7 +2373,6 @@ function render(g, dtf) {
   const full = g.cutFull();
   if (full) drawCrowdShot(0, 0, W, H, g.t);
   drawHUD(g);
-  if (g.cut && !full && g.t < g.cut[1] && (g.state === 'race' || g.state === 'park')) drawInset(g);
   if (g.state === 'countdown') {
     const n = Math.trunc(g.countdown);
     center(n > 0 && n <= 3 ? String(n) : n <= 0 ? 'GO!' : 'GET READY', F_BIG, [255, 230, 80], H / 2 - 60);
@@ -2241,7 +2382,7 @@ function render(g, dtf) {
 }
 
 // ================================================================ input
-const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'NumpadEnter', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Escape', 'KeyP', 'KeyR', 'KeyM', 'KeyC']);
+const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'NumpadEnter', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Escape', 'KeyP', 'KeyR', 'KeyM', 'KeyC', 'KeyX']);
 function bindInput(g) {
   addEventListener('keydown', (e) => {
     if (!GAME_KEYS.has(e.code)) return;
@@ -2257,8 +2398,8 @@ function bindInput(g) {
   const hit = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
   const refresh = () => {
     for (const b of HOLD) input.touch[b.id] = false;
-    if (!touchMode || !['race', 'park', 'countdown'].includes(g.state)) return;
-    for (const [x, y] of pointers.values()) for (const b of HOLD) if (hit(b, x, y)) input.touch[b.id] = true;
+    if (!['race', 'park', 'countdown'].includes(g.state)) return;
+    for (const [x, y] of pointers.values()) for (const b of HOLD) if ((touchMode || b.id === 'boost') && hit(b, x, y)) input.touch[b.id] = true;
   };
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -2296,7 +2437,7 @@ function pollGamepad() {
   const gp = gps && Array.from(gps).find(Boolean);
   if (!gp) { input.gp = null; return; }
   const bv = (i) => gp.buttons[i] ? (typeof gp.buttons[i] === 'object' ? gp.buttons[i].value : gp.buttons[i]) : 0;
-  input.gp = { ax: gp.axes[0] || 0, rt: bv(7), lt: bv(6), a: bv(0) > 0.5, b: bv(1) > 0.5 };
+  input.gp = { ax: gp.axes[0] || 0, rt: bv(7), lt: bv(6), a: bv(0) > 0.5, b: bv(1) > 0.5, x: bv(2) > 0.5 };
 }
 
 // ================================================================ layout / boot
@@ -2364,9 +2505,13 @@ function setupShot(g) {
   }
   else if (SHOT === 'turbo') {           // ?shot=turbo&t=1.2: hold boost on the autopilot from 3 s in, for t seconds
     while (g.race_t < 3 && guard++ < 1e6) g.update(1 / 120);
-    g.player.boost = 100; const t1 = g.race_t + SHOT_T;
+    g.player.boost = 100; Object.assign(g.lid, { open: true, a: 1, armed: true, used: g.t }); const t1 = g.race_t + SHOT_T;
     while (g.race_t < t1 && guard++ < 1e6) { input.keys.add('ShiftLeft'); g.update(1 / 120); }
     input.keys.delete('ShiftLeft');
+  }
+  else if (SHOT === 'bio' || SHOT === 'lid') {        // driver card; or the gear knob with its cap part open (t = 0..1)
+    while (g.race_t < 8 && guard++ < 1e6) g.update(1 / 120);
+    if (SHOT === 'lid') Object.assign(g.lid, { open: true, a: Math.min(1, SHOT_T) }); else g.cut = null, g.comm.current = ['bio_' + (Q.get('who') || 'volt') + '_1', 0, 1e9];
   }
   else if (SHOT === 'park' || SHOT === 'results') {
     while (g.state === 'race' && guard++ < 1e6) g.update(1 / 120);
@@ -2442,8 +2587,14 @@ function inputTest(g) {
       tap('pointerdown', 30, 380, 3); tap('pointerup', 30, 380, 3); log.push('AUTO:' + g.auto_on);
       tap('pointerdown', 360, 290, 4); tap('pointerup', 360, 290, 4); log.push('pauseBtn:' + g.state);
       tap('pointerdown', 190, H / 2 + 30, 5); tap('pointerup', 190, H / 2 + 30, 5); log.push('resume:' + g.state);
+      // gear knob: first press only opens the cap, the second one boosts; REV backs the car up
+      tap('pointerdown', 345, 450, 1); await wait(300); const b0 = g.player.boost;
+      tap('pointerdown', 342, 364, 6); await wait(400); log.push('knob1:open=' + g.lid.open + ',boosting=' + g.player.boosting + ',spent=' + (b0 - g.player.boost).toFixed(1));
+      tap('pointerup', 342, 364, 6); await wait(60); tap('pointerdown', 342, 364, 7); await wait(300);
+      log.push('knob2:boosting=' + g.player.boosting + ',spent=' + (b0 > g.player.boost)); tap('pointerup', 342, 364, 7); tap('pointerup', 345, 450, 1);
+      key('keydown', 'KeyR'); key('keyup', 'KeyR'); const s0 = g.player.progress; tap('pointerdown', 280, 372, 8); await wait(1500); log.push('rev:v=' + g.player.v_long.toFixed(1) + ',gear=' + g.gear() + ',moved=' + (g.player.progress - s0).toFixed(1)); tap('pointerup', 280, 372, 8);
       key('keydown', 'KeyC'); key('keyup', 'KeyC'); log.push('C:' + g.comm.enabled);
-      key('keydown', 'KeyR'); key('keyup', 'KeyR'); log.push('R:pens=' + g.penalties.map(p => p[2]).join('|'));
+      log.push('R:pens=' + g.penalties.map(p => p[2]).join('|'));
       report('INPUTTEST', { log, touchMode, audio: !!g.audio.ctx, sub: g.comm.subtitle() });
     } catch (e) { report('INPUTTEST', { error: String(e), log }); }
   })();

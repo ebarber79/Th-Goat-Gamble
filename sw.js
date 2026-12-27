@@ -1,6 +1,6 @@
 /* The GOAT Gamble — one service worker for the whole site.
    Bump CACHE when shipped files change so the next visit replaces the old cache. */
-var CACHE = "goat-gamble-v5";
+var CACHE = "goat-gamble-v6";
 
 var PRECACHE = [
   "/",
@@ -44,7 +44,9 @@ var PRECACHE = [
   "/gp/crowd.wav",
   "/gp/screech.mp3",
   "/gp/crash.mp3",
-  "/gp/passby.mp3"
+  "/gp/passby.mp3",
+  "/gp/burnout.mp3",
+  "/gp/bang.mp3"
 ];
 
 self.addEventListener("install", function (event) {
