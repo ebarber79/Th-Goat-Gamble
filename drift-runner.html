@@ -166,6 +166,7 @@
         <div class="howto" id="howto">
           <div class="hh">How to play</div>
           <p><b>Goal:</b> race, dodge or shoot traffic, score points, upgrade your car.</p>
+          <p><b>Three strikes:</b> your first two crashes each cost a strike and slow you down, then you flash and can't be hit for a moment. The third crash ends the run.</p>
           <p class="ctl"><b>Keyboard:</b> Arrow keys / A D steer &middot; Space / Shift / Down drift &middot; F / X / J shoot (hold for auto-fire) &middot; M mute &middot; N music on/off &middot; P / Esc pause &middot; R restart &middot; 1&ndash;9, 0, &minus;, = pick a city &middot; C change car</p>
           <p class="ctl"><b>Touch:</b> hold the left / right half to steer &middot; hold <b>DRIFT</b> to drift &middot; hold <b>FIRE</b> to shoot &middot; &#128266; mutes</p>
           <p><b>Drift boost:</b> hold drift while steering for a huge slide with smoke and glowing skid marks. The meter charges blue &rarr; orange &rarr; purple (<b>NICE / GREAT / INSANE</b>); edges and traffic raise your combo multiplier. Release on the <b>RELEASE!</b> flash for a perfect turbo and bonus points.</p>
@@ -201,7 +202,8 @@
 
   // ---------- tuning ----------
   var DNEAR = 1.0, VIEW = 46, D_PLAYER = 1.1, CAM_NEAR = 0.58; // camera sits behind the player: bottom of screen = d 0.58, so cops closing from behind are visible
-  var SPEED0 = 15, SPEED_MAX = 50, ACCEL = 0.36;
+  var SPEED0 = 13, SPEED_MAX = 42, ACCEL = 0.3;
+  var MAX_STRIKES = 3, STRIKE_SAFE = 2.5;   // third crash ends the run; seconds of protection after the first two
   var CAR_W = 0.2;                 // player width in road-half-widths
 
   var W = 0, H = 0, DPR = 1, HY = 0, ROAD = 0;
@@ -241,7 +243,7 @@
     G.score = 0; G.time = 0; G.drift = false; G.charge = 0; G.boost = 0;
     G.obs.length = 0; G.nextSpawn = G.pos + 40; G.particles.length = 0; G.popups.length = 0; G.shake = 0; G.crashT = 0; G.nearMiss = 0;
     G.shots.length = 0; G.energy = ENERGY_MAX; G.fireCd = 0; G.kills = 0; G.pickups.length = 0; G.rapidT = 0; G.pickupTimer = 16; G.muzzleT = 0; fireRapidClass();
-    G.tier = 1; G.track = TIERS[0].music; G.invuln = 0; G.upg = null; G.fireSide = 1; G.copTimer = 9; G.copKills = 0; G.copSpawned = 0;
+    G.strikes = 0; G.recoverT = 0; G.tier = 1; G.track = TIERS[0].music; G.invuln = 0; G.upg = null; G.fireSide = 1; G.copTimer = 9; G.copKills = 0; G.copSpawned = 0;
     lastBiomeIdx = -1; lastBridge = false; G.bridge = 0; G.water = 0; G.lastDriftSfx = -9; G.slide = 0; G.driftT = 0; G.dlevel = 0; G.dmult = 1; G.driftPts = 0; G.driftBonus = 0; G.perfectUntil = 0; G.boostLvl = 0; G.boostMul = 1; G.edgeGlow = 0; G.smoke.length = 0; G.skids.length = 0; G.smokeAcc = 0; G.lastRelease = null; G.bannerT = 0;
   }
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -505,7 +507,7 @@
     { f: 38, k: 55, lo: 420, hi: 3200, amp: 0.080, det: 14, sq: 0.8,  whine: 0.9 },
     { f: 27, k: 70, lo: 320, hi: 3000, amp: 0.088, det: 18, sq: 1.0,  whine: 1.0 }
   ];
-  var GEARS = [0, 19, 26, 33, 41, 999];
+  var GEARS = [0, 16, 22, 28, 35, 999];
   function distCurve(k) { var n = 1024, c = new Float32Array(n), i, x; for (i = 0; i < n; i++) { x = i * 2 / (n - 1) - 1; c[i] = Math.tanh(x * (1 + k * 0.1)) / Math.tanh(1 + k * 0.1); } return c; }
   function buildEngine(tier) {
     if (!Audio.ctx) return; var c = Audio.ctx, now = c.currentTime, d = ENGDEFS[tier - 1];
@@ -2321,6 +2323,14 @@
     ctx.fillRect(pad, by, nxt ? bw * Math.max(0, Math.min(1, (G.score - TT.at) / (nxt.at - TT.at))) : bw, 4);
     ctx.shadowBlur = 0; ctx.fillStyle = "#b9c0ff"; ctx.font = "600 10px system-ui, sans-serif";
     ctx.fillText(nxt ? "NEXT CAR AT " + nxt.at.toLocaleString("en-US") : "MAX TIER", pad, by + 8);
+    // strikes: three boxes, a red X for each crash
+    ctx.lineCap = "round";
+    for (var si = 0; si < MAX_STRIKES; si++) {
+      var sx = pad + 1 + si * 25, sy = by + 26, hit = si < G.strikes;
+      ctx.fillStyle = "rgba(8,10,28,.6)"; ctx.fillRect(sx, sy, 20, 20);
+      ctx.lineWidth = 1.5; ctx.strokeStyle = hit ? "#ff3b3b" : "rgba(255,255,255,.45)"; ctx.strokeRect(sx, sy, 20, 20);
+      if (hit) { ctx.shadowColor = "#ff3b3b"; ctx.shadowBlur = 8; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sx + 5, sy + 5); ctx.lineTo(sx + 15, sy + 15); ctx.moveTo(sx + 15, sy + 5); ctx.lineTo(sx + 5, sy + 15); ctx.stroke(); ctx.shadowBlur = 0; }
+    }
     ctx.font = "700 " + (fs * 0.72) + "px 'Trebuchet MS', system-ui, sans-serif";
     // drift meter: 3 charge levels (blue / orange / purple), multiplier, perfect-release cue
     var mw = Math.min(260, W * 0.5), mh = 8, mx = W / 2 - mw / 2, my = H - 22;
@@ -2591,7 +2601,7 @@
       return;
     }
     var steer = steerInput(), drifting = (keys.drift || touch.drift), wasDrift = G.drift;
-    G.drift = drifting && G.speed > 12;
+    G.drift = drifting && G.speed > 9;
     if (G.drift && !wasDrift) driftStart();
 
     // speed
@@ -2642,12 +2652,16 @@
       if (dz <= zhitFront && dzPrev >= zhitBack) {
         var gap = Math.abs(o.x - G.x) - (o.w / 2 + half * 0.82);
         if (gap < 0) {
+          if (G.recoverT > 0) {                          // just took a strike: knock it aside, no points
+            G.obs.splice(i, 1); var rs = objScreen(o.z, o.x, o.h * 0.5); burst(rs.cx, rs.y, 16, o.c, 220); continue;
+          }
           if (G.invuln > 0) {
             if (o.cop) { destroyObs(o, { kind: "smash", col: TI().col }, 1); continue; }
             G.obs.splice(i, 1); var ps = objScreen(o.z, o.x, o.h * 0.5); burst(ps.cx, ps.y, 22, o.c, 240); burst(ps.cx, ps.y, 10, "#ffffff", 200);
             G.score += 50; popup("SMASH +50", TI().col); sfxBoom(false); G.shake = Math.max(G.shake, 0.3); continue;
           }
-          crash(o); return;
+          if (G.strikes + 1 < MAX_STRIKES) { strike(o, i); continue; }
+          G.strikes = MAX_STRIKES; crash(o); return;
         }
         if (!o.passed && dz < zhitBack + 0.2 && gap < 0.16) { o.passed = true; G.score += 60 * (G.boost > 0 ? 2 : 1); popup("NEAR MISS +60", "#00f0ff"); G.nearMiss++; if (G.drift) { G.driftBonus += 0.6; G.score += 40; } }
       }
@@ -2657,7 +2671,7 @@
     updateParticles(dt);
     for (var k = G.popups.length - 1; k >= 0; k--) { G.popups[k].t += dt; if (G.popups[k].t > 1) G.popups.splice(k, 1); }
     G.shake = Math.max(0, G.shake - dt);
-    G.invuln = Math.max(0, G.invuln - dt);
+    G.invuln = Math.max(0, G.invuln - dt); G.recoverT = Math.max(0, G.recoverT - dt);
     if (G.upg) { G.upg.t += dt; if (G.upg.t > 2.6) G.upg = null; }
     if (G.tier >= 3 && Math.random() < 0.6) burst(playerScreenX() + rand(-0.2, 0.2) * roadHalf(D_PLAYER) * 0.2, groundY(D_PLAYER) - 6, 1, G.tier === 3 ? "#ff9d00" : "#ff6a2a", 90);
   }
@@ -2666,6 +2680,15 @@
     for (var j = G.smoke.length - 1; j >= 0; j--) { var sm = G.smoke[j]; sm.t += dt; sm.x += sm.vx * dt; sm.y += sm.vy * dt; sm.vx *= 0.97; sm.r += sm.gr * dt; if (sm.t > sm.life) G.smoke.splice(j, 1); }
     for (j = G.skids.length - 1; j >= 0; j--) { G.skids[j].t += dt; if (G.skids[j].t > 0.8) G.skids.splice(j, 1); }
     G.edgeGlow = Math.max(0, G.edgeGlow - dt * 1.5);
+  }
+  function strike(o, i) {
+    G.strikes++; G.obs.splice(i, 1);
+    G.recoverT = STRIKE_SAFE; G.invuln = Math.max(G.invuln, STRIKE_SAFE); G.shake = 0.6; G.speed = Math.max(SPEED0 * 0.75, G.speed * 0.6);
+    G.boost = 0; G.boostLvl = 0; G.boostMul = 1; G.drift = false; G.charge = 0; G.dlevel = 0; G.driftPts = 0;
+    var left = MAX_STRIKES - G.strikes;
+    popup("STRIKE " + G.strikes + (left === 1 ? " \u00b7 LAST CHANCE" : " \u00b7 " + left + " LEFT"), "#ff3b3b");
+    var px = playerScreenX(), py = groundY(D_PLAYER) - 20; burst(px, py, 34, "#ff3b3b", 360); burst(px, py, 20, "#ffe14a", 300);
+    sfxBoom(true); buzz([60, 40, 60]);
   }
   function crash(o) {
     G.crashBy = o && (o.cop ? o.kind + "/" + o.state + "/dz" + (o.z - G.pos).toFixed(1) + "/dx" + (o.x - G.x).toFixed(2) : o.name);
@@ -2694,7 +2717,7 @@
       ovTitle.innerHTML = "Paused"; ovSub.textContent = "Take a breath"; ovStats.textContent = "SCORE " + Math.floor(G.score) + "  \u00b7  BEST " + Math.max(G.best, Math.floor(G.score)); ovBtn.textContent = "Resume"; ovBtn2.textContent = "Restart"; ovBtn2.style.display = ""; ovHelp.style.display = "none"; applyOpt();
     } else {
       var rc = G.runCity || 0, cb = cityBestOf(rc), lc2 = G.cityIdx;
-      ovTitle.innerHTML = "Crashed"; ovSub.textContent = (G.newCityBest ? "\u2605 New " + cityLabel(rc) + " best \u2605" : newBest ? "\u2605 New best score \u2605" : "Wrecked on the neon") + (G.unlockMsg ? "  \u00b7  " + G.unlockMsg : "");
+      ovTitle.innerHTML = "Crashed"; ovSub.textContent = (G.newCityBest ? "\u2605 New " + cityLabel(rc) + " best \u2605" : newBest ? "\u2605 New best score \u2605" : "Three strikes, you're out") + (G.unlockMsg ? "  \u00b7  " + G.unlockMsg : "");
       ovStats.innerHTML = '<div class="go-score">SCORE ' + fmtN(G.score) + '</div><div class="go-city" id="goCity">' + cityLabel(rc).toUpperCase() + ' BEST ' + fmtN(cb) + (lc2 !== rc && BIOMES[lc2] ? '  \u00b7  CRASHED IN ' + cityLabel(lc2).toUpperCase() : '') + '</div><div class="go-misc">BEST ' + G.best + '  \u00b7  NEAR MISSES ' + G.nearMiss + '  \u00b7  KILLS ' + G.kills + '  \u00b7  POLICE DOWN ' + G.copKills + '  \u00b7  REACHED TIER ' + G.tier + '</div>';
       ovBtn.textContent = "Retry"; ovBtn2.textContent = "Change City"; ovBtn2.style.display = ""; ovBtn.classList.add("big"); ovBtn2.classList.add("big"); ovHelp.style.display = "none";
     }
