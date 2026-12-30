@@ -129,30 +129,49 @@ When the Aeronomics-X LLC organization account exists:
 
 Do not submit a production release from this preparation branch.
 
-## Monetization (undecided — not implemented)
+## Monetization (implemented, flags default OFF)
 
-This build has no ads and no in-app purchases. Two ideas were noted; neither is in the game.
+The live game stays unchanged until the flags in `dr/monetize-config.js` are turned on. Preview the flows with mock ads and a mock purchase:
 
-### Free with ads + $2.99 unlock-all
+`https://thegoatgamble.com/drift-runner.html?monetize=test`
 
-Would need, before any store claim:
+### Flags
 
-- An ads SDK that works inside a TWA (Chrome TWA can host AdMob via the Digital Goods / Play Billing path, or a Custom Tabs fallback — pick one stack and test it on device).
-- Play Billing for a one-time $2.99 “unlock all cities and cars” product.
-- A way for the web game to read purchase state (Digital Goods API in the TWA, with a web fallback).
-- Privacy policy and Data safety updates: ads SDKs collect device/ad identifiers.
-- IARC / ads declaration updates.
-- Family / target-audience review if ads are shown.
+| Flag | Default | What it does |
+|------|---------|----------------|
+| `interstitialAds` | `false` | Light interstitial after a finished run, at most once every 3 runs, never mid-run |
+| `rewardedAds` | `false` | Locked city offers “Watch an ad to unlock” |
+| `paidUnlock` | `false` | One-time `unlock_all` purchase in the Android TWA only |
 
-City tier locks already exist in the game (`ALL_CITIES_UNLOCKED` is currently `true` for testing). Turning tiers on is a gameplay switch, not part of this Play-prep work.
+`?monetize=test` sets all three flags on and uses mocks. No real ad or billing IDs are required for that preview.
 
-### Rewarded ads to unlock cities
+### City split when monetization is on
 
-Would need:
+`ALL_CITIES_UNLOCKED` becomes false.
 
-- A rewarded-ad SDK and a server-less or Play-backed grant that sets the unlocked tier in local storage.
-- Honest store listing text: cities can be unlocked by watching ads.
-- The same privacy / Data safety / ads declarations as above.
-- Failure handling when an ad does not fill, so a player is not stuck.
+- Free starter cities: Miami, LA, ATL, DC
+- Score milestones stay in place: 5,000 Chicago/Houston, 15,000 Baltimore/New Orleans, 30,000 Omaha/Des Moines, 50,000 Seattle/St. Louis
+- A rewarded ad unlocks **that one city permanently on this device**. Permanent is the right grant: a session unlock would punish a finished ad, and score unlocks are already permanent.
+- Cars still follow the score tiers, unless the player buys Unlock everything
+- `unlock_all` unlocks every city and car and turns ads off
 
-Until one of those ships, keep the listing free of ads and IAP language, and keep `privacy-drift-runner.html` matching the current no-ads, no-account game.
+### Ads
+
+Ads use Google’s H5 Games Ads / Ad Placement API (`adBreak` / `adConfig`). That API is built for HTML5 games, works in a browser, and inside a TWA can request AdMob units through the AdSense tag’s `data-admob-*-slot` attributes. Placeholder IDs live only in `dr/monetize-config.js`.
+
+### Play Billing
+
+`twa-manifest.json` enables Bubblewrap’s `playBilling` feature. After changing it, run `bubblewrap update` and `bubblewrap build`. The web game uses the Digital Goods API and Payment Request with `https://play.google.com/billing`. The purchase button is hidden outside the TWA. Restore purchases calls `listPurchases()`.
+
+This static site has no purchase-verification backend. Before production, add a backend that verifies and acknowledges the Play purchase token within three days.
+
+### Accounts and IDs needed before turning flags on
+
+1. AdSense account and publisher id (`ca-pub-…`) for browser ads
+2. AdMob app plus interstitial and rewarded ad unit ids for TWA ads
+3. Play Console app with Play Billing, merchant/payments profile, and a one-time product id `unlock_all`
+4. TWA rebuilt with `playBilling` enabled and Digital Asset Links using the real signing fingerprints
+5. Privacy policy, Data safety, Contains ads, and In-app purchases declarations updated in Play Console
+6. A backend to verify and acknowledge purchases
+
+Until those exist, leave every flag `false`.

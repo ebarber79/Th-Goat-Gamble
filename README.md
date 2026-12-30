@@ -20,7 +20,7 @@ Chess, Connect Four and Blackjack are single self-contained HTML files. Green Li
 
 ## Offline and install
 
-`manifest.webmanifest` is the hub install manifest. Drift Runner has its own `drift-runner.webmanifest` for Play / TWA installability. `sw.js` is the only service worker, scoped to `/`, with a versioned cache (`goat-gamble-v14`). Bump that name when shipped files change so the next visit drops the old cache. The hub has an Install button; phones can also use Add to Home Screen.
+`manifest.webmanifest` is the hub install manifest. Drift Runner has its own `drift-runner.webmanifest` for Play / TWA installability. `sw.js` is the only service worker, scoped to `/`, with a versioned cache (`goat-gamble-v15`). Bump that name when shipped files change so the next visit drops the old cache. The hub has an Install button; phones can also use Add to Home Screen.
 
 ## Structure
 

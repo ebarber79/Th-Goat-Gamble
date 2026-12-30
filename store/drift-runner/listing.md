@@ -35,7 +35,9 @@ Pick a car: Neon Streak, Muscle V8, JDM Drifter, Supercar, Lowrider, ’70s Crui
 
 Play with touch on a phone or keyboard on a computer. Pause, mute, and turn music, commentary, or rumble on or off. Best scores stay on your device.
 
-No account. No ads in this build. Works offline after the first load.
+No account. Works offline after the first load.
+
+When monetization is turned on, the Play listing must declare **Contains ads** and **In-app purchases**. Ads can appear between runs. A locked city can be unlocked by watching a rewarded ad, by reaching the score milestone, or with the one-time Unlock everything + no ads purchase. Those features default off until the AdSense, AdMob, and Play Billing accounts exist.
 
 Drift Runner is published by Aeronomics-X LLC.
 
@@ -58,9 +60,9 @@ Answer the questionnaire from the shipped game, not from a milder store blurb.
 - Controlled substances: none.
 - Gambling: none. The game is not a casino game. The website hub is named The GOAT Gamble; Drift Runner itself has no wagering.
 - Users interact: no chat, no user-generated content, no sharing of location.
-- Digital purchases: none in this build.
-- Ads: none in this build.
-- Personal info: none collected. Scores and settings stay in local storage on the device.
+- Digital purchases: none while `paidUnlock` is off. When it is on, declare in-app purchases: one-time `unlock_all`.
+- Ads: none while the ad flags are off. When they are on, declare Contains ads. Interstitials are between runs only; rewarded ads are optional.
+- Personal info: the game itself still collects no name or email. If ads are on, Google’s ad SDK may process device/ad identifiers; complete Data safety for that SDK.
 
 Expect a teen-leaning rating because of shooting at vehicles and police, even though the presentation is neon arcade rather than realistic violence. Confirm the final IARC result in Play Console; do not under-report the police shooting.
 
@@ -78,7 +80,9 @@ Expect a teen-leaning rating because of shooting at vehicles and police, even th
 
 Phone screenshots were captured from the real game in a headless browser at 1080×1920 (portrait), matching the game’s Play/TWA orientation.
 
-## Store settings to leave off for the first upload
+## Store settings
+
+Flags default off. For a first upload with flags still off:
 
 - Ads: no
 - In-app products: none
@@ -87,10 +91,24 @@ Phone screenshots were captured from the real game in a headless browser at 1080
 - COVID-19 contact tracing: no
 - Data safety: see `privacy-drift-runner.html`. No data collected, no data shared. Local storage only.
 
-## Data safety form (draft)
+When monetization flags are turned on, change the listing to:
+
+- Contains ads: yes
+- In-app purchases: yes (`unlock_all`, planned price $2.99)
+- Data safety: disclose Google ads SDK device/ad identifiers and Play Billing purchase history handled by Google Play
+
+## Data safety form (draft, flags off)
 
 - Collects data: No
 - Shares data: No
 - Encrypted in transit: the game is served over HTTPS; it does not send play data
 - Users can request deletion: clearing site/app storage deletes local scores
+- Account creation: none
+
+## Data safety form (draft, flags on)
+
+- Collects data: Yes, via Google ads SDK if ads are enabled (device or other IDs, ad interactions). Play Billing purchase records are handled by Google Play.
+- Shares data: Yes, with Google for ads and billing when those features are on
+- Encrypted in transit: yes
+- Users can request deletion: clearing site/app storage deletes local scores and local unlock cache; Play purchase restore still comes from Google Play
 - Account creation: none
