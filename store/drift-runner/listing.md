@@ -9,7 +9,7 @@ Package id (suggested): `com.aeronomicsx.driftrunner`
 Privacy policy URL (after this branch is live):  
 https://thegoatgamble.com/privacy-drift-runner.html
 
-Contact email: **TODO** — add the public Aeronomics-X LLC address on the privacy page before submission.
+Contact email: aeronomicsx@gmail.com
 
 ## Title (max 30)
 

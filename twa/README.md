@@ -17,7 +17,7 @@ The hub site keeps its own manifest (`manifest.webmanifest`, start URL `/`). Dri
 |------|---------|
 | `drift-runner.webmanifest` | Standalone Drift Runner PWA manifest (portrait, fullscreen, 192/512 any + maskable icons) |
 | `icons/drift-runner/` | PWA / TWA icons |
-| `privacy-drift-runner.html` | Play privacy policy. Contact email is marked TODO |
+| `privacy-drift-runner.html` | Play privacy policy. Contact email: aeronomicsx@gmail.com |
 | `.well-known/assetlinks.json` | Digital Asset Links placeholder. Fingerprints are TODO until a key exists |
 | `.nojekyll` | Lets GitHub Pages serve `.well-known/` (Jekyll would otherwise skip dot-directories) |
 | `store/drift-runner/` | Play listing copy and graphics |
@@ -121,7 +121,7 @@ When the Aeronomics-X LLC organization account exists:
 
 1. Create the app as a **Game**, free, not a news app.
 2. Use the copy and graphics in `store/drift-runner/`.
-3. Privacy policy: `https://thegoatgamble.com/privacy-drift-runner.html` after the TODO email is filled in.
+3. Privacy policy: `https://thegoatgamble.com/privacy-drift-runner.html` (contact: aeronomicsx@gmail.com).
 4. Complete the IARC questionnaire using the notes in `store/drift-runner/listing.md` (shooting at cars and police).
 5. Data safety: no data collected, no data shared.
 6. Upload the AAB to internal testing first.
