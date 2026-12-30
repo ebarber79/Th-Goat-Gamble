@@ -12,7 +12,7 @@ After one visit the games open offline.
 | 🔴 Connect Four | `connect_four.html` | Drop discs vs. an alpha-beta AI with three difficulties and a match scoreboard. |
 | 🃏 Blackjack | `blackjack.html` | 6-deck shoe, 3:2 payouts, split & double, with a built-in basic-strategy coach. Play money only. |
 | 🏁 Green Light Grand Prix | `green-light-grand-prix.html` + `gp/` | 3D night street race (3 laps vs two AI cars) where the road rules count: red lights, a school zone, a zebra crossing, a stalled car, then park in the bay. Live two-voice commentary, music and engine audio. Art, music, effects and voices generated with Higgsfield; drivers and sponsors are fictional. Keyboard on desktop, touch controls on phones. |
-| 🏎️ Drift Runner | `drift-runner.html` | Neon 5-car racer. Brought over from [ebarber79/drift-runner](https://github.com/ebarber79/drift-runner) and hosted here. Its own manifest and service worker are not used; this site has one of each. |
+| 🏎️ Drift Runner | `drift-runner.html` | Neon 5-car racer. Brought over from [ebarber79/drift-runner](https://github.com/ebarber79/drift-runner) and hosted here. The page uses `drift-runner.webmanifest` so a future Android TWA can launch the game; offline play still uses the site service worker. |
 | 📈 Beat the Market | `beat-the-market.html` | Forex Practice Desk from [ebarber79/forex-practice-desk](https://github.com/ebarber79/forex-practice-desk). Simulated prices and $10,000 of fake money. Not a broker and not financial advice. |
 | ⚡ Neon Dash | [external](https://neondash.gridlas.com/) | Neon endless runner — jump & dash, bank your gems. |
 
@@ -20,7 +20,7 @@ Chess, Connect Four and Blackjack are single self-contained HTML files. Green Li
 
 ## Offline and install
 
-`manifest.webmanifest` is the only web app manifest. `sw.js` is the only service worker, scoped to `/`, with a versioned cache (`goat-gamble-v4`). Bump that name when shipped files change so the next visit drops the old cache. The hub has an Install button; phones can also use Add to Home Screen.
+`manifest.webmanifest` is the hub install manifest. Drift Runner has its own `drift-runner.webmanifest` for Play / TWA installability. `sw.js` is the only service worker, scoped to `/`, with a versioned cache (`goat-gamble-v13`). Bump that name when shipped files change so the next visit drops the old cache. The hub has an Install button; phones can also use Add to Home Screen.
 
 ## Structure
 
@@ -33,9 +33,15 @@ icons/                Card icons, plus 192 and 512 app icons (any and maskable)
 og.png                1200×630 social-share preview image
 qr.png                QR code to thegoatgamble.com
 manifest.webmanifest  PWA manifest (installable hub)
+drift-runner.webmanifest  Drift Runner PWA manifest (Play / TWA)
+privacy-drift-runner.html Drift Runner privacy policy for Google Play
+icons/drift-runner/   Drift Runner 192/512 icons, including maskable
+store/drift-runner/   Play listing copy, icon, feature graphic, screenshots
+twa/                  Bubblewrap manifest and Android TWA build notes
+.well-known/assetlinks.json  Digital Asset Links placeholder (fingerprints TODO)
 sitemap.xml, robots.txt
 CNAME                 Custom domain for GitHub Pages
-.nojekyll             Serve files as-is (skip Jekyll processing)
+.nojekyll             Serve files as-is (skip Jekyll processing), including `.well-known/`
 ```
 
 ## Local preview
