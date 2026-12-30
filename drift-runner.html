@@ -79,6 +79,7 @@
   .cities .clab { font-size:clamp(11px,2.8vw,13px); letter-spacing:.2em; color:#b9c0ff; text-transform:uppercase; flex-basis:100%; text-align:center; margin:0 0 -2px; }
   .cities button { font:700 12px system-ui,sans-serif; letter-spacing:.08em; color:#9fb0ff; background:rgba(10,8,30,.7); border:1px solid rgba(120,140,255,.45); border-radius:999px; padding:6px 11px; min-height:34px; cursor:pointer; }
   .cities button.lock { opacity:.35; cursor:not-allowed; }
+  .cities button.lock.offer { cursor:pointer; opacity:.55; }
   .cities button.on { color:#fff; border-color:#00f0ff; box-shadow:0 0 10px rgba(0,240,255,.55); }
   #garage .gh { font-size:clamp(11px,2.8vw,13px); letter-spacing:.2em; color:#b9c0ff; text-transform:uppercase; margin-bottom:6px; }
   .chips { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
@@ -134,6 +135,22 @@
   .cities button { padding:6px 10px; }
   @media (max-width:600px) { #overlay .panel { padding-top:40px; } .howto { max-height:34vh; } }
   @media (hover:none) and (pointer:coarse) and (max-height:820px) { .howto { max-height:max(70px, calc(100vh - 555px)); } }
+  #monetizeBar { display:none; gap:8px; justify-content:center; flex-wrap:wrap; margin:10px 0 0; }
+  #monetizeBar.on { display:flex; }
+  #monetizeSheet, #monetizeMockAd { position:absolute; inset:0; z-index:8; display:flex; align-items:center; justify-content:center; background:rgba(7,8,18,.82); padding:16px; }
+  #monetizeSheet[hidden], #monetizeMockAd[hidden] { display:none; }
+  .msheet { max-width:360px; width:100%; background:rgba(8,10,28,.96); border:1.5px solid #00f0ff; border-radius:14px; padding:16px; text-align:center; }
+  .msheet h2 { margin:0 0 8px; font-size:20px; }
+  .msheet p { margin:0 0 12px; color:#b9c0ff; font-size:13px; line-height:1.45; }
+  .msheet .row { margin-top:8px; }
+  #goNudge { display:none; margin:10px auto 0; max-width:420px; }
+  #goNudge.on { display:block; }
+  #goProgress { margin:0 0 8px; color:#ffe14a; font-size:14px; letter-spacing:.04em; }
+  #goWatchBtn { position:relative; }
+  .dailyBadge { display:none; margin-left:6px; padding:2px 6px; border-radius:999px; background:#ffe14a; color:#0f131c; font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; vertical-align:middle; }
+  .dailyBadge.on { display:inline-block; }
+  #proactiveOffer { position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; background:rgba(7,8,18,.82); padding:16px; }
+  #proactiveOffer[hidden] { display:none; }
 </style>
 <link rel="apple-touch-icon" href="icons/drift-runner/icon-192.png">
 </head>
@@ -161,6 +178,14 @@
         <button id="ovBtn2" class="btn pink" style="display:none">Restart</button>
         <button id="installBtn" class="btn" style="display:none">Install app</button>
       </div>
+      <div id="monetizeBar">
+        <button type="button" id="buyUnlockBtn" class="btn">Unlock everything + no ads · $2.99</button>
+        <button type="button" id="restoreUnlockBtn" class="btn">Restore purchases</button>
+      </div>
+      <div id="goNudge">
+        <p id="goProgress"></p>
+        <button type="button" id="goWatchBtn" class="btn">Watch ad to unlock now <span id="goDailyBadge" class="dailyBadge">Daily reward</span></button>
+      </div>
       <div id="opts" class="opts" style="display:none"><button type="button" id="optMusic" class="btn">Music: On</button><button type="button" id="optSfx" class="btn">Sound FX: On</button><button type="button" id="optVo" class="btn">Commentary: On</button><button type="button" id="optFx" class="btn">Shake + buzz: On</button></div>
       <div class="help" id="ovHelp">
         <div class="howto" id="howto">
@@ -184,6 +209,39 @@
     </div>
   </div>
 </div>
+<div id="monetizeSheet" hidden>
+  <div class="msheet">
+    <h2 id="monetizeSheetTitle">City locked</h2>
+    <p id="monetizeSheetText">Watch an ad to unlock this city.</p>
+    <div class="row">
+      <button type="button" id="watchUnlockBtn" class="btn">Watch an ad to unlock <span id="sheetDailyBadge" class="dailyBadge">Daily reward</span></button>
+      <button type="button" id="sheetBuyBtn" class="btn pink">Unlock everything + no ads</button>
+      <button type="button" id="sheetCloseBtn" class="btn">Not now</button>
+    </div>
+  </div>
+</div>
+<div id="proactiveOffer" hidden>
+  <div class="msheet">
+    <h2>Unlock everything + no ads</h2>
+    <p>One-time $2.99 purchase. Unlocks every city and car, and turns ads off. You can keep playing without buying.</p>
+    <div class="row">
+      <button type="button" id="proactiveBuyBtn" class="btn pink">Unlock everything · $2.99</button>
+      <button type="button" id="proactiveCloseBtn" class="btn">Not now</button>
+    </div>
+  </div>
+</div>
+<div id="monetizeMockAd" hidden>
+  <div class="msheet">
+    <h2 data-mock-title>Mock ad</h2>
+    <p>Test mode only. No real ad network is called.</p>
+    <div class="row">
+      <button type="button" class="btn" data-mock-complete>Finish ad</button>
+      <button type="button" class="btn pink" data-mock-skip>Skip</button>
+    </div>
+  </div>
+</div>
+<script src="dr/monetize-config.js"></script>
+<script src="dr/monetize.js"></script>
 <script>
 (function () {
   "use strict";
@@ -1709,11 +1767,16 @@
   var TIER_SCORES = [0, 5000, 15000, 30000, 50000];
   var ALL_CITIES_UNLOCKED = true;
   try { if (/[?&]tiers=on\b/.test(location.search) || localStorage.getItem("driftRunner.tiers") === "on") ALL_CITIES_UNLOCKED = false; } catch (e) {}
+  if (window.DriftMonetize && DriftMonetize.cityLocksOn()) ALL_CITIES_UNLOCKED = false;
   var CITY_TIER_UNLOCKED = 99;
   function tierFromBest(b) { var t = 0; for (var i = 0; i < TIER_SCORES.length; i++) if (b >= TIER_SCORES[i]) t = i; return t; }
   function refreshTiers() { CITY_TIER_UNLOCKED = ALL_CITIES_UNLOCKED ? 99 : tierFromBest(G.best || 0); }
   refreshTiers();
-  function cityUnlocked(i) { return BIOMES[i].tier <= CITY_TIER_UNLOCKED; }
+  function cityUnlocked(i) {
+    if (window.DriftMonetize && DriftMonetize.ownsAll()) return true;
+    if (BIOMES[i].tier <= CITY_TIER_UNLOCKED) return true;
+    return !!(window.DriftMonetize && DriftMonetize.cityAdUnlocked(i));
+  }
   var ROT = [], NB = 1;
   function rebuildRot() { ROT = []; for (var i = 0; i < BIOMES.length; i++) if (cityUnlocked(i)) ROT.push(i); if (!ROT.length) ROT.push(0); NB = ROT.length; }
   rebuildRot();
@@ -3199,6 +3262,10 @@
     ovBtn2.style.display = "none"; ovHelp.style.display = ""; cityPick.style.display = kind === "pause" ? "none" : "";
     var picker = kind !== "pause" && kind !== "finish"; if (kind === "finish") cityPick.style.display = "none"; if (carPick) carPick.style.display = picker ? "" : "none"; if (cityBestEl) cityBestEl.style.display = picker ? "" : "none"; if (optsEl) optsEl.style.display = kind === "pause" ? "" : "none";
     ovBtn.classList.remove("big"); ovBtn2.classList.remove("big"); overlay.classList.toggle("go", kind === "over" || kind === "finish");
+    if (kind === "over" || kind === "finish") { if (window.DriftMonetize) DriftMonetize.noteRunFinished(); }
+    refreshMonetizeBar(kind);
+    refreshGoNudge(kind);
+    if (kind === "over" || kind === "finish") maybeShowProactiveOffer();
     if (kind === "menu") {
       ovTitle.innerHTML = 'Drift <span>Runner</span>'; ovSub.textContent = "Neon 5-Car Racing"; ovStats.textContent = G.best ? "BEST " + G.best : ""; ovBtn.textContent = "Start";
     } else if (kind === "pause") {
@@ -3236,7 +3303,8 @@
   function markLocks() {
     var bs = cityPick.querySelectorAll("button");
     for (var i = 0; i < bs.length; i++) { var ci = +bs[i].getAttribute("data-city"), ok = cityUnlocked(ci), lab = cityLabel(ci), want = ok ? lab : "\uD83D\uDD12 " + lab;
-      bs[i].classList.toggle("lock", !ok); bs[i].disabled = !ok; if (bs[i].textContent !== want) bs[i].textContent = want; bs[i].title = ok ? lab + " best: " + fmtN(cityBestOf(ci)) : "Unlocks at " + fmtN(TIER_SCORES[BIOMES[ci].tier]) + " pts"; }
+      var offer = !ok && window.DriftMonetize && DriftMonetize.cityLocksOn();
+      bs[i].classList.toggle("lock", !ok); bs[i].classList.toggle("offer", !!offer); bs[i].disabled = !ok && !offer; if (bs[i].textContent !== want) bs[i].textContent = want; bs[i].title = ok ? lab + " best: " + fmtN(cityBestOf(ci)) : (offer ? "Watch an ad to unlock, or reach " + fmtN(TIER_SCORES[BIOMES[ci].tier]) + " pts" : "Unlocks at " + fmtN(TIER_SCORES[BIOMES[ci].tier]) + " pts"); }
     if (cityBestEl) { var cb = cityBestOf(G.startCity); cityBestEl.textContent = cb ? cityLabel(G.startCity) + " best: " + fmtN(cb) : "No runs from " + cityLabel(G.startCity) + " yet"; }
   }
   // ---- cars: cosmetic body + small balanced stat tweaks (speed x top speed, grip x steering, drift x turbo charge)
@@ -3250,7 +3318,10 @@
     { id: "hyper", name: "E-Hyper", tag: "Electric, instant grip", tier: 4, spd: 1.02, hnd: 1.06, dft: 0.94, paint: "#eef6ff", trim: "#0a0a14", stripe: "#00e5ff" }
   ];
   var CAR_KEY = "driftRunner.car";
-  function carUnlocked(i) { return !!CARS[i] && CARS[i].tier <= CITY_TIER_UNLOCKED; }
+  function carUnlocked(i) {
+    if (window.DriftMonetize && DriftMonetize.ownsAll()) return !!CARS[i];
+    return !!CARS[i] && CARS[i].tier <= CITY_TIER_UNLOCKED;
+  }
   G.car = (function () { try { var s = localStorage.getItem(CAR_KEY), v = s === null ? 0 : +s; return v >= 0 && v < CARS.length && carUnlocked(v) ? v | 0 : 0; } catch (e) { return 0; } })();
   G.CARS = CARS; G.carUnlocked = carUnlocked;
   function carStat() { return CARS[G.car] || CARS[0]; }
@@ -3368,8 +3439,116 @@
   G.goChangeCity = goChangeCity;
   function markCity() { var bs = cityPick.querySelectorAll("button"); for (var i = 0; i < bs.length; i++) { bs[i].classList.toggle("on", +bs[i].getAttribute("data-city") === G.startCity); bs[i].setAttribute("aria-pressed", +bs[i].getAttribute("data-city") === G.startCity ? "true" : "false"); } markLocks(); }
   function setStartCity(i) { i = i | 0; if (i < 0 || i >= BIOMES.length || !cityUnlocked(i)) return; G.startCity = i; try { localStorage.setItem("driftRunner.city", String(G.startCity)); } catch (e) {} markCity(); if (G.mode === "menu" || (G.mode === "over" && !G.raceDone)) { G.pos = cityPos(G.startCity) + 8; G.racers.length = 0; G.pads.length = 0; G.raceEnd = 1e9; G.raceStart = -1e9; } }
-  cityPick.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("button"); if (!b) return; setStartCity(+b.getAttribute("data-city")); b.blur(); });
+  cityPick.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("button"); if (!b) return; var ci = +b.getAttribute("data-city"); if (!cityUnlocked(ci) && window.DriftMonetize && DriftMonetize.cityLocksOn()) { showCityUnlockOffer(ci); b.blur(); return; } setStartCity(ci); b.blur(); });
+  function tryPickCity(ci) { if (!cityUnlocked(ci) && window.DriftMonetize && DriftMonetize.cityLocksOn()) { showCityUnlockOffer(ci); return; } setStartCity(ci); }
   G.setStartCity = setStartCity; markCity();
+  var monetizeBar = document.getElementById("monetizeBar");
+  var monetizeSheet = document.getElementById("monetizeSheet");
+  var pendingUnlockCity = -1;
+  function refreshUnlockState() {
+    refreshTiers(); rebuildRot();
+    if (!cityUnlocked(G.startCity)) G.startCity = 0;
+    if (!carUnlocked(G.car)) G.car = 0;
+    markCity(); renderCar(); refreshMonetizeBar(G.mode === "menu" ? "menu" : G.mode);
+    refreshGoNudge(G.mode === "over" ? "over" : G.mode);
+    refreshDailyBadges();
+  }
+  function refreshMonetizeBar(kind) {
+    if (!monetizeBar) return;
+    var show = !!(window.DriftMonetize && DriftMonetize.config.paidUnlock && (kind === "menu" || kind === "over"));
+    monetizeBar.classList.toggle("on", show);
+    if (!show) return;
+    DriftMonetize.billingAvailable().then(function (ok) {
+      monetizeBar.classList.toggle("on", !!ok && !DriftMonetize.ownsAll());
+      var buy = document.getElementById("buyUnlockBtn");
+      if (buy) buy.textContent = DriftMonetize.ownsAll() ? "Everything unlocked" : ("Unlock everything + no ads · " + (DriftMonetize.config.playProductPriceLabel || "$2.99"));
+    });
+  }
+  function showCityUnlockOffer(i) {
+    pendingUnlockCity = i;
+    if (!monetizeSheet) return;
+    document.getElementById("monetizeSheetTitle").textContent = cityLabel(i) + " is locked";
+    document.getElementById("monetizeSheetText").textContent = "Watch an ad to unlock " + cityLabel(i) + " permanently on this device. You can also reach " + fmtN(TIER_SCORES[BIOMES[i].tier]) + " points, or buy Unlock everything.";
+    document.getElementById("watchUnlockBtn").style.display = DriftMonetize.config.rewardedAds ? "" : "none";
+    document.getElementById("sheetBuyBtn").style.display = "none";
+    refreshDailyBadges();
+    monetizeSheet.hidden = false;
+    if (DriftMonetize.config.paidUnlock) {
+      DriftMonetize.billingAvailable().then(function (ok) {
+        document.getElementById("sheetBuyBtn").style.display = ok && !DriftMonetize.ownsAll() ? "" : "none";
+      });
+    }
+  }
+  function hideCityUnlockOffer() { if (monetizeSheet) monetizeSheet.hidden = true; pendingUnlockCity = -1; }
+  document.getElementById("sheetCloseBtn").addEventListener("click", hideCityUnlockOffer);
+  document.getElementById("watchUnlockBtn").addEventListener("click", function () {
+    var i = pendingUnlockCity;
+    if (i < 0) return;
+    DriftMonetize.showRewarded().then(function (ok) {
+      if (ok) { DriftMonetize.noteRewardedComplete(); DriftMonetize.grantCity(i); hideCityUnlockOffer(); refreshUnlockState(); setStartCity(i); maybeShowProactiveOffer(); }
+    });
+  });
+  document.getElementById("sheetBuyBtn").addEventListener("click", function () {
+    DriftMonetize.buyUnlockAll().then(function (ok) { if (ok) { hideCityUnlockOffer(); refreshUnlockState(); } });
+  });
+  document.getElementById("buyUnlockBtn").addEventListener("click", function () {
+    if (!window.DriftMonetize) return;
+    DriftMonetize.buyUnlockAll().then(function (ok) { if (ok) refreshUnlockState(); });
+  });
+  document.getElementById("restoreUnlockBtn").addEventListener("click", function () {
+    if (!window.DriftMonetize) return;
+    DriftMonetize.restorePurchases().then(function () { refreshUnlockState(); });
+  });
+  var goNudge = document.getElementById("goNudge");
+  var proactiveOffer = document.getElementById("proactiveOffer");
+  function nextLockedCity() {
+    for (var i = 0; i < BIOMES.length; i++) if (!cityUnlocked(i)) return i;
+    return -1;
+  }
+  function refreshDailyBadges() {
+    var on = !!(window.DriftMonetize && DriftMonetize.dailyRewardAvailable && DriftMonetize.dailyRewardAvailable());
+    var ids = ["sheetDailyBadge", "goDailyBadge"];
+    for (var i = 0; i < ids.length; i++) { var el = document.getElementById(ids[i]); if (el) el.classList.toggle("on", on); }
+  }
+  function refreshGoNudge(kind) {
+    if (!goNudge) return;
+    var next = -1;
+    if (kind === "over" && window.DriftMonetize && DriftMonetize.cityLocksOn() && !DriftMonetize.ownsAll()) next = nextLockedCity();
+    if (next < 0) { goNudge.classList.remove("on"); return; }
+    var need = Math.max(0, TIER_SCORES[BIOMES[next].tier] - (G.best || 0));
+    document.getElementById("goProgress").textContent = fmtN(need) + " points to " + cityLabel(next);
+    var watch = document.getElementById("goWatchBtn");
+    watch.style.display = DriftMonetize.config.rewardedAds ? "" : "none";
+    watch.setAttribute("data-city", String(next));
+    refreshDailyBadges();
+    goNudge.classList.add("on");
+  }
+  function hideProactiveOffer() { if (proactiveOffer) proactiveOffer.hidden = true; }
+  function maybeShowProactiveOffer() {
+    if (!window.DriftMonetize || !DriftMonetize.proactiveEligible || !proactiveOffer) return;
+    if (!DriftMonetize.proactiveEligible()) return;
+    DriftMonetize.billingAvailable().then(function (ok) {
+      if (!ok || DriftMonetize.ownsAll() || !DriftMonetize.proactiveEligible()) return;
+      DriftMonetize.markProactiveShown();
+      var price = DriftMonetize.config.playProductPriceLabel || "$2.99";
+      proactiveOffer.querySelector("p").textContent = "One-time " + price + " purchase. Unlocks every city and car, and turns ads off. You can keep playing without buying.";
+      document.getElementById("proactiveBuyBtn").textContent = "Unlock everything · " + price;
+      proactiveOffer.hidden = false;
+    });
+  }
+  document.getElementById("goWatchBtn").addEventListener("click", function () {
+    var i = +this.getAttribute("data-city");
+    if (!(i >= 0) || !window.DriftMonetize) return;
+    DriftMonetize.showRewarded().then(function (ok) {
+      if (ok) { DriftMonetize.noteRewardedComplete(); DriftMonetize.grantCity(i); refreshUnlockState(); maybeShowProactiveOffer(); }
+    });
+  });
+  document.getElementById("proactiveCloseBtn").addEventListener("click", hideProactiveOffer);
+  document.getElementById("proactiveBuyBtn").addEventListener("click", function () {
+    if (!window.DriftMonetize) return;
+    DriftMonetize.buyUnlockAll().then(function (ok) { if (ok) { hideProactiveOffer(); refreshUnlockState(); } });
+  });
+  if (window.DriftMonetize) DriftMonetize.restorePurchases().then(function (owned) { if (owned) refreshUnlockState(); else refreshMonetizeBar("menu"); });
   function hideOverlay() { overlay.classList.add("hidden"); document.body.classList.remove("menu"); }
   function startGame() { if (!cityUnlocked(G.startCity)) G.startCity = 0; if (!carUnlocked(G.car)) G.car = 0; resetGame(); G.mode = "play"; hideOverlay(); Audio.fastNext = true; if (Audio.ctx) { try { if (Audio.ctx.state !== "running") Audio.ctx.resume(); } catch (e) {} if (Audio.nextTime < Audio.ctx.currentTime) Audio.nextTime = Audio.ctx.currentTime + 0.02; } maybeTutorial(); }
   function pauseGame() { if (G.mode === "play") { G.mode = "pause"; keys.left = keys.right = keys.drift = keys.fire = false; touch.dir = 0; touch.drift = false; touch.fire = false; driftBtn.classList.remove("on"); fireBtn.classList.remove("on"); showOverlay("pause"); } }
@@ -3377,8 +3556,12 @@
   function primary() {
     if (G.mode === "over" && G.raceDone) { if (performance.now() - G.doneAt > 600) nextRace(); } else if (G.mode === "menu" || G.mode === "over") startGame(); else if (G.mode === "pause") resumeGame();
   }
-  ovBtn.addEventListener("click", primary);
-  ovBtn2.addEventListener("click", function () { if (G.mode === "over") goChangeCity(); else startGame(); });
+  function afterRunBreak(fn) {
+    if (window.DriftMonetize && (G.mode === "over")) DriftMonetize.maybeInterstitialThen(fn);
+    else fn();
+  }
+  ovBtn.addEventListener("click", function () { afterRunBreak(primary); });
+  ovBtn2.addEventListener("click", function () { afterRunBreak(function () { if (G.mode === "over") goChangeCity(); else startGame(); }); });
   pauseBtn.addEventListener("click", function () { if (G.mode === "play") pauseGame(); else if (G.mode === "pause") resumeGame(); });
   pauseBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   document.addEventListener("visibilitychange", function () { if (document.hidden) pauseGame(); });
@@ -3400,11 +3583,11 @@
     if (e.code === "KeyM") { e.preventDefault(); if (!e.repeat) toggleMute(); return; }
     if (e.code === "KeyR") { e.preventDefault(); if (G.mode !== "menu") startGame(); return; }
     var ck = e.code === "Digit0" ? 9 : e.code === "Minus" ? 10 : e.code === "Equal" ? 11 : /^Digit[1-9]$/.test(e.code) ? +e.code.slice(5) - 1 : -1;
-    if (ck >= 0 && (G.mode === "menu" || G.mode === "over")) { setStartCity(ck); return; }
+    if (ck >= 0 && (G.mode === "menu" || G.mode === "over")) { tryPickCity(ck); return; }
     if (e.code === "KeyC" && (G.mode === "menu" || G.mode === "over")) { stepCar(e.shiftKey ? -1 : 1); return; }
     if (e.code === "KeyN") { setOpt("music", !OPT.music); return; }
     if (e.code === "Enter" || ((e.code === "Space") && (G.mode === "menu" || G.mode === "over" || G.mode === "pause"))) {
-      e.preventDefault(); if (!e.repeat) primary(); return;
+      e.preventDefault(); if (!e.repeat) afterRunBreak(primary); return;
     }
     if (k) { e.preventDefault(); keys[k] = true; }
   });

@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#070812">
 <title>Privacy — Drift Runner</title>
-<meta name="description" content="Privacy policy for Drift Runner, published by Aeronomics-X LLC. The game runs in your browser with no accounts, ads, or analytics.">
+<meta name="description" content="Privacy policy for Drift Runner, published by Aeronomics-X LLC. Scores stay on the device. Ads and Play Billing stay off until those features are enabled.">
 <link rel="canonical" href="https://thegoatgamble.com/privacy-drift-runner.html">
 <link rel="icon" href="/icons/drift-runner/icon-192.png">
 <link rel="manifest" href="/drift-runner.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Privacy — Drift Runner">
-<meta property="og:description" content="Drift Runner runs in your browser with no accounts, ads, or analytics.">
+<meta property="og:description" content="Drift Runner scores stay on the device. Ads and purchases stay off until enabled.">
 <meta property="og:url" content="https://thegoatgamble.com/privacy-drift-runner.html">
 <style>
   body{background:#070812;color:#e8ecff;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;max-width:680px;margin:0 auto;padding:28px 18px 48px;line-height:1.65}
@@ -33,8 +33,8 @@ App: Drift Runner, available on the web at <a href="https://thegoatgamble.com/dr
 <h2>Who we are</h2>
 <p>Drift Runner is developed and published by Aeronomics-X LLC. This policy covers the Drift Runner game only. Other games on thegoatgamble.com have the site policy at <a href="privacy.html">privacy.html</a>.</p>
 
-<h2>What the game does not collect</h2>
-<p>Drift Runner has no accounts, no sign-in, no ads, no in-app purchases, no cookies set by the game, and no analytics or advertising SDKs. The game does not send scores, settings, or play history to Aeronomics-X LLC or to any analytics service.</p>
+<h2>Default: no ads and no purchases</h2>
+<p>Monetization flags in the game default to off. While they stay off, Drift Runner has no accounts, no sign-in, no ads, no in-app purchases, no cookies set by the game, and no analytics or advertising SDKs. The game does not send scores, settings, or play history to Aeronomics-X LLC.</p>
 
 <h2>What stays on your device</h2>
 <p>The game stores progress and preferences in your browser’s local storage on this device only. That includes:</p>
@@ -45,8 +45,16 @@ App: Drift Runner, available on the web at <a href="https://thegoatgamble.com/dr
   <li>Mute and audio/haptics options (<code>driftRunner.muted</code>, <code>driftRunner.music</code>, <code>driftRunner.sfx</code>, <code>driftRunner.vo</code>, <code>driftRunner.fx</code>)</li>
   <li>Whether the first-run tips have been shown (<code>driftRunner.tut</code>)</li>
   <li>An optional testing flag for city unlocks (<code>driftRunner.tiers</code>)</li>
+  <li>If monetization is later enabled: cities unlocked by a rewarded ad (<code>driftRunner.adCities</code>), the Unlock everything entitlement (<code>driftRunner.unlockAll</code>), and the interstitial run counter (<code>driftRunner.runsSinceAd</code>)</li>
 </ul>
-<p>You can clear this data from your browser or app site settings. Uninstalling the Android app, or clearing site data, removes it. We cannot recover it.</p>
+<p>You can clear this data from your browser or app site settings. Uninstalling the Android app, or clearing site data, removes the local copy. A Play purchase can be restored from Google Play on the Android app.</p>
+
+<h2>Ads, when enabled</h2>
+<p>If interstitial or rewarded ads are turned on, the game uses Google’s H5 Games Ads / Ad Placement API. In a web browser that is AdSense. Inside the Android app it can also use AdMob ad units. Google may collect device identifiers, IP address, coarse device information, and ad interaction data to serve and measure ads, under <a href="https://policies.google.com/privacy">Google’s privacy policy</a> and <a href="https://policies.google.com/technologies/ads">Google’s advertising policies</a>. Aeronomics-X LLC does not receive a separate analytics feed from the game itself.</p>
+<p>Interstitial ads appear only between runs, on the game-over or race-finish screen, and not during a race. Rewarded ads play only if you choose “Watch an ad to unlock” on a locked city. Buying Unlock everything turns ads off.</p>
+
+<h2>In-app purchase, when enabled</h2>
+<p>The Android app can sell one one-time product, <code>unlock_all</code> (“Unlock everything + no ads”), through Google Play Billing. The purchase button is hidden in a plain web browser. Google Play processes the payment. Aeronomics-X LLC does not receive your full card number. The game stores the unlock on this device and can restore it from Google Play with Restore purchases.</p>
 
 <h2>Offline files</h2>
 <p>After you open the site, a service worker may keep a copy of the game pages, icons, and audio on this device so Drift Runner can open offline. Those files stay on the device.</p>
@@ -56,13 +64,13 @@ App: Drift Runner, available on the web at <a href="https://thegoatgamble.com/dr
 <p>The game loads its own art and audio from thegoatgamble.com. It does not use a third-party game backend.</p>
 
 <h2>Hosting</h2>
-<p>The website is hosted on GitHub Pages. GitHub may log basic technical information such as IP addresses for security and operations. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>. Aeronomics-X LLC does not receive a separate analytics feed from the game.</p>
+<p>The website is hosted on GitHub Pages. GitHub may log basic technical information such as IP addresses for security and operations. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</p>
 
 <h2>Children</h2>
-<p>Drift Runner is a racing game. It does not ask for a name, email, or other personal information, and it does not knowingly collect personal information from children.</p>
+<p>Drift Runner is a racing game. It does not ask for a name, email, or other personal information, and it does not knowingly collect personal information from children. If ads are enabled, the Play target-audience and ads declarations must be completed before release.</p>
 
 <h2>Changes</h2>
-<p>If ads, purchases, accounts, or analytics are added later, this policy will be updated before those features ship, and the Google Play listing will be updated to match.</p>
+<p>If ads or purchases are turned on, this policy already describes that behavior. Any further data practice will be added here before it ships, and the Google Play listing will be updated to match.</p>
 
 <h2>Contact</h2>
 <p>Email Aeronomics-X LLC at <a href="mailto:aeronomicsx@gmail.com">aeronomicsx@gmail.com</a>.</p>
