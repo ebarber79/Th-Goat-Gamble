@@ -9,8 +9,22 @@
   var UNLOCK_ALL_KEY = "driftRunner.unlockAll";
   var AD_CITIES_KEY = "driftRunner.adCities";
   var RUNS_KEY = "driftRunner.runsSinceAd";
+  var DAILY_KEY = "driftRunner.dailyRewardDay";
+  var SESSION_RUNS_KEY = "driftRunner.sessionRuns";
+  var SESSION_REWARDS_KEY = "driftRunner.sessionRewards";
+  var SESSION_PROACTIVE_KEY = "driftRunner.proactiveOffer";
   var billingService = null;
   var billingChecked = false;
+
+  function sessionGet(key) {
+    try { return sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+  function sessionSet(key, value) {
+    try { sessionStorage.setItem(key, value); } catch (e) {}
+  }
+  function sessionNum(key) {
+    return parseInt(sessionGet(key), 10) || 0;
+  }
 
   function cfgOn(name) { return !!CFG[name]; }
   function cityLocksOn() { return cfgOn("rewardedAds") || cfgOn("paidUnlock"); }
@@ -134,9 +148,36 @@
   }
 
   function noteRunFinished() {
+    if (cityLocksOn() || cfgOn("paidUnlock") || cfgOn("interstitialAds")) {
+      sessionSet(SESSION_RUNS_KEY, String(sessionNum(SESSION_RUNS_KEY) + 1));
+    }
     if (!cfgOn("interstitialAds") || ownsAll()) return;
     setRunsSinceAd(runsSinceAd() + 1);
   }
+
+  function noteRewardedComplete() {
+    sessionSet(SESSION_REWARDS_KEY, String(sessionNum(SESSION_REWARDS_KEY) + 1));
+    markDailyRewardSeen();
+  }
+
+  function localDay() {
+    var d = new Date();
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+  }
+  function dailyRewardAvailable() {
+    if (!cfgOn("rewardedAds") || ownsAll()) return false;
+    try { return localStorage.getItem(DAILY_KEY) !== localDay(); } catch (e) { return false; }
+  }
+  function markDailyRewardSeen() {
+    try { localStorage.setItem(DAILY_KEY, localDay()); } catch (e) {}
+  }
+
+  function proactiveEligible() {
+    if (!cfgOn("paidUnlock") || ownsAll() || sessionGet(SESSION_PROACTIVE_KEY) === "1") return false;
+    return sessionNum(SESSION_RUNS_KEY) >= 3 || sessionNum(SESSION_REWARDS_KEY) >= 2;
+  }
+  function markProactiveShown() { sessionSet(SESSION_PROACTIVE_KEY, "1"); }
 
   function maybeInterstitialThen(next) {
     if (!cfgOn("interstitialAds") || ownsAll() || runsSinceAd() < (CFG.interstitialEveryRuns || 3)) {
@@ -218,6 +259,11 @@
     grantCity: grantCity,
     showRewarded: showRewarded,
     noteRunFinished: noteRunFinished,
+    noteRewardedComplete: noteRewardedComplete,
+    dailyRewardAvailable: dailyRewardAvailable,
+    markDailyRewardSeen: markDailyRewardSeen,
+    proactiveEligible: proactiveEligible,
+    markProactiveShown: markProactiveShown,
     maybeInterstitialThen: maybeInterstitialThen,
     restorePurchases: restorePurchases,
     buyUnlockAll: buyUnlockAll,

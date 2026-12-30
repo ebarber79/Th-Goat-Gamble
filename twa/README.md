@@ -154,6 +154,10 @@ The live game stays unchanged until the flags in `dr/monetize-config.js` are tur
 - A rewarded ad unlocks **that one city permanently on this device**. Permanent is the right grant: a session unlock would punish a finished ad, and score unlocks are already permanent.
 - Cars still follow the score tiers, unless the player buys Unlock everything
 - `unlock_all` unlocks every city and car and turns ads off
+- Every tap on a locked city reopens the unlock offer. Not now closes it.
+- The crash screen shows points remaining to the next locked city, plus Watch ad to unlock now when rewarded ads are on
+- The rewarded unlock button shows a cosmetic Daily reward badge once per local calendar day
+- The $2.99 unlock-all offer can appear once per session after the 3rd run or the 2nd rewarded ad, and only when Play Billing is available (or in `?monetize=test`). It never appears if the player already owns `unlock_all`. The offer is dismissible. Rewarded ads stay optional.
 
 ### Ads
 
