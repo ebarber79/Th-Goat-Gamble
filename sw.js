@@ -1,6 +1,6 @@
 /* The GOAT Gamble — one service worker for the whole site.
    Bump CACHE when shipped files change so the next visit replaces the old cache. */
-var CACHE = "goat-gamble-v12";
+var CACHE = "goat-gamble-v13";
 
 var PRECACHE = [
   "/",
@@ -12,7 +12,9 @@ var PRECACHE = [
   "/drift-runner.html",
   "/beat-the-market.html",
   "/privacy.html",
+  "/privacy-drift-runner.html",
   "/manifest.webmanifest",
+  "/drift-runner.webmanifest",
   "/pwa.js",
   "/og.png",
   "/qr.png",
@@ -27,6 +29,10 @@ var PRECACHE = [
   "/icons/icon-512.png",
   "/icons/icon-maskable-192.png",
   "/icons/icon-maskable-512.png",
+  "/icons/drift-runner/icon-192.png",
+  "/icons/drift-runner/icon-512.png",
+  "/icons/drift-runner/icon-maskable-192.png",
+  "/icons/drift-runner/icon-maskable-512.png",
   /* Green Light Grand Prix: art and short loops up front; the music and commentary voices are cached
      the first time they play (see the fetch handler), so a first visit doesn't download 3 MB of audio. */
   "/gp/title.jpg",
