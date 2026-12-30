@@ -79,6 +79,7 @@
   .cities .clab { font-size:clamp(11px,2.8vw,13px); letter-spacing:.2em; color:#b9c0ff; text-transform:uppercase; flex-basis:100%; text-align:center; margin:0 0 -2px; }
   .cities button { font:700 12px system-ui,sans-serif; letter-spacing:.08em; color:#9fb0ff; background:rgba(10,8,30,.7); border:1px solid rgba(120,140,255,.45); border-radius:999px; padding:6px 11px; min-height:34px; cursor:pointer; }
   .cities button.lock { opacity:.35; cursor:not-allowed; }
+  .cities button.lock.offer { cursor:pointer; opacity:.55; }
   .cities button.on { color:#fff; border-color:#00f0ff; box-shadow:0 0 10px rgba(0,240,255,.55); }
   #garage .gh { font-size:clamp(11px,2.8vw,13px); letter-spacing:.2em; color:#b9c0ff; text-transform:uppercase; margin-bottom:6px; }
   .chips { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
@@ -142,6 +143,14 @@
   .msheet h2 { margin:0 0 8px; font-size:20px; }
   .msheet p { margin:0 0 12px; color:#b9c0ff; font-size:13px; line-height:1.45; }
   .msheet .row { margin-top:8px; }
+  #goNudge { display:none; margin:10px auto 0; max-width:420px; }
+  #goNudge.on { display:block; }
+  #goProgress { margin:0 0 8px; color:#ffe14a; font-size:14px; letter-spacing:.04em; }
+  #goWatchBtn { position:relative; }
+  .dailyBadge { display:none; margin-left:6px; padding:2px 6px; border-radius:999px; background:#ffe14a; color:#0f131c; font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; vertical-align:middle; }
+  .dailyBadge.on { display:inline-block; }
+  #proactiveOffer { position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; background:rgba(7,8,18,.82); padding:16px; }
+  #proactiveOffer[hidden] { display:none; }
 </style>
 <link rel="apple-touch-icon" href="icons/drift-runner/icon-192.png">
 </head>
@@ -173,6 +182,10 @@
         <button type="button" id="buyUnlockBtn" class="btn">Unlock everything + no ads · $2.99</button>
         <button type="button" id="restoreUnlockBtn" class="btn">Restore purchases</button>
       </div>
+      <div id="goNudge">
+        <p id="goProgress"></p>
+        <button type="button" id="goWatchBtn" class="btn">Watch ad to unlock now <span id="goDailyBadge" class="dailyBadge">Daily reward</span></button>
+      </div>
       <div id="opts" class="opts" style="display:none"><button type="button" id="optMusic" class="btn">Music: On</button><button type="button" id="optSfx" class="btn">Sound FX: On</button><button type="button" id="optVo" class="btn">Commentary: On</button><button type="button" id="optFx" class="btn">Shake + buzz: On</button></div>
       <div class="help" id="ovHelp">
         <div class="howto" id="howto">
@@ -201,9 +214,19 @@
     <h2 id="monetizeSheetTitle">City locked</h2>
     <p id="monetizeSheetText">Watch an ad to unlock this city.</p>
     <div class="row">
-      <button type="button" id="watchUnlockBtn" class="btn">Watch an ad to unlock</button>
+      <button type="button" id="watchUnlockBtn" class="btn">Watch an ad to unlock <span id="sheetDailyBadge" class="dailyBadge">Daily reward</span></button>
       <button type="button" id="sheetBuyBtn" class="btn pink">Unlock everything + no ads</button>
       <button type="button" id="sheetCloseBtn" class="btn">Not now</button>
+    </div>
+  </div>
+</div>
+<div id="proactiveOffer" hidden>
+  <div class="msheet">
+    <h2>Unlock everything + no ads</h2>
+    <p>One-time $2.99 purchase. Unlocks every city and car, and turns ads off. You can keep playing without buying.</p>
+    <div class="row">
+      <button type="button" id="proactiveBuyBtn" class="btn pink">Unlock everything · $2.99</button>
+      <button type="button" id="proactiveCloseBtn" class="btn">Not now</button>
     </div>
   </div>
 </div>
@@ -3241,6 +3264,8 @@
     ovBtn.classList.remove("big"); ovBtn2.classList.remove("big"); overlay.classList.toggle("go", kind === "over" || kind === "finish");
     if (kind === "over" || kind === "finish") { if (window.DriftMonetize) DriftMonetize.noteRunFinished(); }
     refreshMonetizeBar(kind);
+    refreshGoNudge(kind);
+    if (kind === "over" || kind === "finish") maybeShowProactiveOffer();
     if (kind === "menu") {
       ovTitle.innerHTML = 'Drift <span>Runner</span>'; ovSub.textContent = "Neon 5-Car Racing"; ovStats.textContent = G.best ? "BEST " + G.best : ""; ovBtn.textContent = "Start";
     } else if (kind === "pause") {
@@ -3279,7 +3304,7 @@
     var bs = cityPick.querySelectorAll("button");
     for (var i = 0; i < bs.length; i++) { var ci = +bs[i].getAttribute("data-city"), ok = cityUnlocked(ci), lab = cityLabel(ci), want = ok ? lab : "\uD83D\uDD12 " + lab;
       var offer = !ok && window.DriftMonetize && DriftMonetize.cityLocksOn();
-      bs[i].classList.toggle("lock", !ok); bs[i].disabled = !ok && !offer; if (bs[i].textContent !== want) bs[i].textContent = want; bs[i].title = ok ? lab + " best: " + fmtN(cityBestOf(ci)) : (offer ? "Watch an ad to unlock, or reach " + fmtN(TIER_SCORES[BIOMES[ci].tier]) + " pts" : "Unlocks at " + fmtN(TIER_SCORES[BIOMES[ci].tier]) + " pts"); }
+      bs[i].classList.toggle("lock", !ok); bs[i].classList.toggle("offer", !!offer); bs[i].disabled = !ok && !offer; if (bs[i].textContent !== want) bs[i].textContent = want; bs[i].title = ok ? lab + " best: " + fmtN(cityBestOf(ci)) : (offer ? "Watch an ad to unlock, or reach " + fmtN(TIER_SCORES[BIOMES[ci].tier]) + " pts" : "Unlocks at " + fmtN(TIER_SCORES[BIOMES[ci].tier]) + " pts"); }
     if (cityBestEl) { var cb = cityBestOf(G.startCity); cityBestEl.textContent = cb ? cityLabel(G.startCity) + " best: " + fmtN(cb) : "No runs from " + cityLabel(G.startCity) + " yet"; }
   }
   // ---- cars: cosmetic body + small balanced stat tweaks (speed x top speed, grip x steering, drift x turbo charge)
@@ -3415,6 +3440,7 @@
   function markCity() { var bs = cityPick.querySelectorAll("button"); for (var i = 0; i < bs.length; i++) { bs[i].classList.toggle("on", +bs[i].getAttribute("data-city") === G.startCity); bs[i].setAttribute("aria-pressed", +bs[i].getAttribute("data-city") === G.startCity ? "true" : "false"); } markLocks(); }
   function setStartCity(i) { i = i | 0; if (i < 0 || i >= BIOMES.length || !cityUnlocked(i)) return; G.startCity = i; try { localStorage.setItem("driftRunner.city", String(G.startCity)); } catch (e) {} markCity(); if (G.mode === "menu" || (G.mode === "over" && !G.raceDone)) { G.pos = cityPos(G.startCity) + 8; G.racers.length = 0; G.pads.length = 0; G.raceEnd = 1e9; G.raceStart = -1e9; } }
   cityPick.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("button"); if (!b) return; var ci = +b.getAttribute("data-city"); if (!cityUnlocked(ci) && window.DriftMonetize && DriftMonetize.cityLocksOn()) { showCityUnlockOffer(ci); b.blur(); return; } setStartCity(ci); b.blur(); });
+  function tryPickCity(ci) { if (!cityUnlocked(ci) && window.DriftMonetize && DriftMonetize.cityLocksOn()) { showCityUnlockOffer(ci); return; } setStartCity(ci); }
   G.setStartCity = setStartCity; markCity();
   var monetizeBar = document.getElementById("monetizeBar");
   var monetizeSheet = document.getElementById("monetizeSheet");
@@ -3424,6 +3450,8 @@
     if (!cityUnlocked(G.startCity)) G.startCity = 0;
     if (!carUnlocked(G.car)) G.car = 0;
     markCity(); renderCar(); refreshMonetizeBar(G.mode === "menu" ? "menu" : G.mode);
+    refreshGoNudge(G.mode === "over" ? "over" : G.mode);
+    refreshDailyBadges();
   }
   function refreshMonetizeBar(kind) {
     if (!monetizeBar) return;
@@ -3443,6 +3471,7 @@
     document.getElementById("monetizeSheetText").textContent = "Watch an ad to unlock " + cityLabel(i) + " permanently on this device. You can also reach " + fmtN(TIER_SCORES[BIOMES[i].tier]) + " points, or buy Unlock everything.";
     document.getElementById("watchUnlockBtn").style.display = DriftMonetize.config.rewardedAds ? "" : "none";
     document.getElementById("sheetBuyBtn").style.display = "none";
+    refreshDailyBadges();
     monetizeSheet.hidden = false;
     if (DriftMonetize.config.paidUnlock) {
       DriftMonetize.billingAvailable().then(function (ok) {
@@ -3456,7 +3485,7 @@
     var i = pendingUnlockCity;
     if (i < 0) return;
     DriftMonetize.showRewarded().then(function (ok) {
-      if (ok) { DriftMonetize.grantCity(i); hideCityUnlockOffer(); refreshUnlockState(); setStartCity(i); }
+      if (ok) { DriftMonetize.noteRewardedComplete(); DriftMonetize.grantCity(i); hideCityUnlockOffer(); refreshUnlockState(); setStartCity(i); maybeShowProactiveOffer(); }
     });
   });
   document.getElementById("sheetBuyBtn").addEventListener("click", function () {
@@ -3469,6 +3498,55 @@
   document.getElementById("restoreUnlockBtn").addEventListener("click", function () {
     if (!window.DriftMonetize) return;
     DriftMonetize.restorePurchases().then(function () { refreshUnlockState(); });
+  });
+  var goNudge = document.getElementById("goNudge");
+  var proactiveOffer = document.getElementById("proactiveOffer");
+  function nextLockedCity() {
+    for (var i = 0; i < BIOMES.length; i++) if (!cityUnlocked(i)) return i;
+    return -1;
+  }
+  function refreshDailyBadges() {
+    var on = !!(window.DriftMonetize && DriftMonetize.dailyRewardAvailable && DriftMonetize.dailyRewardAvailable());
+    var ids = ["sheetDailyBadge", "goDailyBadge"];
+    for (var i = 0; i < ids.length; i++) { var el = document.getElementById(ids[i]); if (el) el.classList.toggle("on", on); }
+  }
+  function refreshGoNudge(kind) {
+    if (!goNudge) return;
+    var next = -1;
+    if (kind === "over" && window.DriftMonetize && DriftMonetize.cityLocksOn() && !DriftMonetize.ownsAll()) next = nextLockedCity();
+    if (next < 0) { goNudge.classList.remove("on"); return; }
+    var need = Math.max(0, TIER_SCORES[BIOMES[next].tier] - (G.best || 0));
+    document.getElementById("goProgress").textContent = fmtN(need) + " points to " + cityLabel(next);
+    var watch = document.getElementById("goWatchBtn");
+    watch.style.display = DriftMonetize.config.rewardedAds ? "" : "none";
+    watch.setAttribute("data-city", String(next));
+    refreshDailyBadges();
+    goNudge.classList.add("on");
+  }
+  function hideProactiveOffer() { if (proactiveOffer) proactiveOffer.hidden = true; }
+  function maybeShowProactiveOffer() {
+    if (!window.DriftMonetize || !DriftMonetize.proactiveEligible || !proactiveOffer) return;
+    if (!DriftMonetize.proactiveEligible()) return;
+    DriftMonetize.billingAvailable().then(function (ok) {
+      if (!ok || DriftMonetize.ownsAll() || !DriftMonetize.proactiveEligible()) return;
+      DriftMonetize.markProactiveShown();
+      var price = DriftMonetize.config.playProductPriceLabel || "$2.99";
+      proactiveOffer.querySelector("p").textContent = "One-time " + price + " purchase. Unlocks every city and car, and turns ads off. You can keep playing without buying.";
+      document.getElementById("proactiveBuyBtn").textContent = "Unlock everything · " + price;
+      proactiveOffer.hidden = false;
+    });
+  }
+  document.getElementById("goWatchBtn").addEventListener("click", function () {
+    var i = +this.getAttribute("data-city");
+    if (!(i >= 0) || !window.DriftMonetize) return;
+    DriftMonetize.showRewarded().then(function (ok) {
+      if (ok) { DriftMonetize.noteRewardedComplete(); DriftMonetize.grantCity(i); refreshUnlockState(); maybeShowProactiveOffer(); }
+    });
+  });
+  document.getElementById("proactiveCloseBtn").addEventListener("click", hideProactiveOffer);
+  document.getElementById("proactiveBuyBtn").addEventListener("click", function () {
+    if (!window.DriftMonetize) return;
+    DriftMonetize.buyUnlockAll().then(function (ok) { if (ok) { hideProactiveOffer(); refreshUnlockState(); } });
   });
   if (window.DriftMonetize) DriftMonetize.restorePurchases().then(function (owned) { if (owned) refreshUnlockState(); else refreshMonetizeBar("menu"); });
   function hideOverlay() { overlay.classList.add("hidden"); document.body.classList.remove("menu"); }
@@ -3505,7 +3583,7 @@
     if (e.code === "KeyM") { e.preventDefault(); if (!e.repeat) toggleMute(); return; }
     if (e.code === "KeyR") { e.preventDefault(); if (G.mode !== "menu") startGame(); return; }
     var ck = e.code === "Digit0" ? 9 : e.code === "Minus" ? 10 : e.code === "Equal" ? 11 : /^Digit[1-9]$/.test(e.code) ? +e.code.slice(5) - 1 : -1;
-    if (ck >= 0 && (G.mode === "menu" || G.mode === "over")) { setStartCity(ck); return; }
+    if (ck >= 0 && (G.mode === "menu" || G.mode === "over")) { tryPickCity(ck); return; }
     if (e.code === "KeyC" && (G.mode === "menu" || G.mode === "over")) { stepCar(e.shiftKey ? -1 : 1); return; }
     if (e.code === "KeyN") { setOpt("music", !OPT.music); return; }
     if (e.code === "Enter" || ((e.code === "Space") && (G.mode === "menu" || G.mode === "over" || G.mode === "pause"))) {
