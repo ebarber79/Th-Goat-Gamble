@@ -143,7 +143,7 @@ The live game stays unchanged until the flags in `dr/monetize-config.js` are tur
 | `rewardedAds` | `false` | Locked city offers “Watch an ad to unlock” |
 | `paidUnlock` | `false` | One-time `unlock_all` purchase in the Android TWA only |
 
-`?monetize=test` sets all three flags on and uses mocks. No real ad or billing IDs are required for that preview.
+`?monetize=test` sets all three flags on and uses mocks. No real ad or billing IDs are required for that preview. Preview purchases, ad unlocks, and ad counters use separate `driftRunner.test.*` storage, so they do not change normal gameplay or a real `unlock_all` purchase.
 
 ### City split when monetization is on
 
