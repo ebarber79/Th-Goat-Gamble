@@ -1,0 +1,22 @@
+{
+  "id": "/green-light-grand-prix.html",
+  "name": "Green Light Grand Prix",
+  "short_name": "Green Light GP",
+  "description": "3D night street race where the road rules count.",
+  "start_url": "/green-light-grand-prix.html",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#070812",
+  "theme_color": "#070812",
+  "categories": ["games"],
+  "lang": "en",
+  "dir": "ltr",
+  "icons": [
+    { "src": "/icons/green-light-grand-prix/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/green-light-grand-prix/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/green-light-grand-prix/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/green-light-grand-prix/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
