@@ -46,6 +46,8 @@ CNAME                 Custom domain for GitHub Pages
 
 ## Local preview
 
+Drift Runner monetization checks live in `tests/drift-runner-monetize.mjs` and need Playwright plus a local server.
+
 No tooling required. Serve the folder (a service worker needs http, not a file URL):
 
 ```bash
