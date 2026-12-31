@@ -20,7 +20,7 @@ Chess, Connect Four and Blackjack are single self-contained HTML files. Green Li
 
 ## Offline and install
 
-`manifest.webmanifest` is the hub install manifest. Drift Runner has its own `drift-runner.webmanifest` for Play / TWA installability. `sw.js` is the only service worker, scoped to `/`, with a versioned cache (`goat-gamble-v15`). Bump that name when shipped files change so the next visit drops the old cache. The hub has an Install button; phones can also use Add to Home Screen.
+`manifest.webmanifest` is the hub install manifest. Drift Runner has its own `drift-runner.webmanifest`, and Green Light Grand Prix has `green-light-grand-prix.webmanifest`, for Play / TWA installability. `sw.js` is the only service worker, scoped to `/`, with a versioned cache (`goat-gamble-v15`). Bump that name when shipped files change so the next visit drops the old cache. The hub has an Install button; phones can also use Add to Home Screen.
 
 ## Structure
 
@@ -34,10 +34,14 @@ og.png                1200×630 social-share preview image
 qr.png                QR code to thegoatgamble.com
 manifest.webmanifest  PWA manifest (installable hub)
 drift-runner.webmanifest  Drift Runner PWA manifest (Play / TWA)
+green-light-grand-prix.webmanifest  Green Light Grand Prix PWA manifest (Play / TWA)
 privacy-drift-runner.html Drift Runner privacy policy for Google Play
+privacy-green-light-grand-prix.html Green Light Grand Prix privacy policy for Google Play
 icons/drift-runner/   Drift Runner 192/512 icons, including maskable
+icons/green-light-grand-prix/  Green Light Grand Prix 192/512 icons, including maskable
 store/drift-runner/   Play listing copy, icon, feature graphic, screenshots
-twa/                  Bubblewrap manifest and Android TWA build notes
+store/green-light-grand-prix/  Play listing copy, icon, feature graphic, screenshots
+twa/                  Bubblewrap manifests and Android TWA build notes
 .well-known/assetlinks.json  Digital Asset Links placeholder (fingerprints TODO)
 sitemap.xml, robots.txt
 CNAME                 Custom domain for GitHub Pages
