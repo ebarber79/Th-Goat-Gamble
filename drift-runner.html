@@ -3581,7 +3581,7 @@
     var k = keyMap(e);
     if (e.code === "KeyP" || e.code === "Escape") { e.preventDefault(); if (G.mode === "play") pauseGame(); else if (G.mode === "pause") resumeGame(); return; }
     if (e.code === "KeyM") { e.preventDefault(); if (!e.repeat) toggleMute(); return; }
-    if (e.code === "KeyR") { e.preventDefault(); if (G.mode !== "menu") startGame(); return; }
+    if (e.code === "KeyR") { e.preventDefault(); if (G.mode === "over") afterRunBreak(startGame); else if (G.mode !== "menu") startGame(); return; }
     var ck = e.code === "Digit0" ? 9 : e.code === "Minus" ? 10 : e.code === "Equal" ? 11 : /^Digit[1-9]$/.test(e.code) ? +e.code.slice(5) - 1 : -1;
     if (ck >= 0 && (G.mode === "menu" || G.mode === "over")) { tryPickCity(ck); return; }
     if (e.code === "KeyC" && (G.mode === "menu" || G.mode === "over")) { stepCar(e.shiftKey ? -1 : 1); return; }
